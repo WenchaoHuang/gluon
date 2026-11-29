@@ -68,32 +68,32 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//	Construct with the device context that owns this structure.
-		PHOTON_API explicit AccelStruct(std::shared_ptr<class DeviceContext> deviceContext);
+		PHOTON_API explicit AccelStruct(std::shared_ptr<class DeviceContext> device_ctx);
 
 	public:
 
 		//	Struct encapsulating build options for acceleration structure construction.
 		struct BuildOptions
 		{
-			size_t					headerSize;
-			OptixBuildFlags			buildFlags;
-			OptixMotionOptions		motionOptions;
+			size_t					header_size;
+			OptixBuildFlags			build_flags;
+			OptixMotionOptions		motion_options;
 		};
 
 		//	Returns true if the acceleration structure has not been built yet.
-		bool empty() const { return m_hTraversable == 0; }
+		bool empty() const { return traversable_ == 0; }
 
 		//!	Returns the size of the header region in bytes (as passed to build()).
-		size_t headerSize() const { return m_headerSize; }
+		size_t header_size() const { return header_size_; }
 
 		//	Returns the native OptiX traversable handle.
-		OptixTraversableHandle handle() const { return m_hTraversable; }
+		OptixTraversableHandle handle() const { return traversable_; }
 
 		//	Returns the device context associated with this acceleration structure.
-		std::shared_ptr<class DeviceContext> deviceContext() const { return m_deviceContext; }
+		std::shared_ptr<class DeviceContext> device_context() const { return device_ctx_; }
 
 		//	Returns true if the acceleration structure was built with update support.
-		bool allowUpdate() const { return (m_buildOptions.buildFlags & OPTIX_BUILD_FLAG_ALLOW_UPDATE) != 0; }
+		bool allow_update() const { return (build_options_.buildFlags & OPTIX_BUILD_FLAG_ALLOW_UPDATE) != 0; }
 
 		/**
 		 *	@brief		Device pointer to the header buffer of a GAS (Geometry Acceleration Structure).
@@ -119,32 +119,32 @@ namespace PHOTON_NAMESPACE
 		 *	@note		API `optixGetGASPointerFromHandle` requires `OPTIX_VERSION >= 8.1.0`.
 		 *
 		 */
-		dev::Span<unsigned char> gasHeaderBuffer()
+		dev::Span<unsigned char> gas_header_buffer()
 		{
-			return (m_headerSize != 0) ? dev::Span<unsigned char>(m_outputBuffer.data(), m_headerSize) : dev::Span<unsigned char>(nullptr, 0);
+			return (header_size_ != 0) ? dev::Span<unsigned char>(output_buffer_.data(), header_size_) : dev::Span<unsigned char>(nullptr, 0);
 		}
 
 	protected:
 
 		//	Internal build helper called by each concrete subclass build() method.
-		PHOTON_API void build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & buildInputs, BuildOptions buildOptions);
+		PHOTON_API void build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & build_inputs, BuildOptions build_options);
 
 		//	Rebuilds the acceleration structure in-place using the last build inputs.
-		PHOTON_API void rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & buildInputs);
+		PHOTON_API void rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
 
 		/**
 		 *	@brief		Refits the acceleration structure without changing topology.
 		 *	@warning	Only the device pointers and/or their buffer content may be changed.
 		 */
-		PHOTON_API void refit(ns::Stream & stream, const std::vector<OptixBuildInput> & buildInputs);
+		PHOTON_API void refit(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
 
-		size_t											m_headerSize;
-		ns::Array<ns::byte>								m_tempBuffer;
-		ns::Array<ns::byte>								m_outputBuffer;
-		OptixTraversableHandle							m_hTraversable;
-		OptixAccelBuildOptions							m_buildOptions;
-		std::vector<OptixBuildInput>					m_cachedBuildInputs;
-		const std::shared_ptr<class DeviceContext>		m_deviceContext;
+		size_t											header_size_;
+		ns::Array<ns::byte>								tmp_buffer_;
+		ns::Array<ns::byte>								output_buffer_;
+		OptixTraversableHandle							traversable_;
+		OptixAccelBuildOptions							build_options_;
+		std::vector<OptixBuildInput>					cached_build_inputs_;
+		const std::shared_ptr<class DeviceContext>		device_ctx_;
 	};
 
 	/*****************************************************************************
@@ -158,7 +158,7 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//	Construct with the device context that owns this GAS.
-		explicit GeomAccelStruct(std::shared_ptr<class DeviceContext> deviceContext) : AccelStruct(std::move(deviceContext)) {}
+		explicit GeomAccelStruct(std::shared_ptr<class DeviceContext> device_ctx) : AccelStruct(std::move(device_ctx)) {}
 	};
 
 	/*****************************************************************************
@@ -172,51 +172,51 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//!	@brief	Constructs an empty triangle GAS associated with the given device context.
-		explicit AccelStructTriangle(std::shared_ptr<class DeviceContext> deviceContext) : GeomAccelStruct(std::move(deviceContext)) {}
+		explicit AccelStructTriangle(std::shared_ptr<class DeviceContext> device_ctx) : GeomAccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the triangle GAS from the supplied build inputs.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputTriangles> buildInputs, BuildOptions buildOptions)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputTriangles> build_inputs, BuildOptions build_options)
 		{
-			m_triangleBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			triangle_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::build(stream, allocator, this->prepareBuildInputs(), buildOptions);
+			AccelStruct::build(stream, allocator, this->prepare_build_inputs(), build_options);
 		}
 
 		//!	@brief	Rebuilds the triangle GAS from the supplied build inputs.
-		void rebuild(ns::Stream & stream, ns::Span<const BuildInputTriangles> buildInputs = {})
+		void rebuild(ns::Stream & stream, ns::Span<const BuildInputTriangles> build_inputs = {})
 		{
-			if (!buildInputs.empty())
-				m_triangleBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			if (!build_inputs.empty())
+				triangle_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::rebuild(stream, this->prepareBuildInputs());
+			AccelStruct::rebuild(stream, this->prepare_build_inputs());
 		}
 
 		//!	@brief	Refits the triangle GAS from the supplied build inputs.
-		void refit(ns::Stream & stream, ns::Span<const BuildInputTriangles> buildInputs = {})
+		void refit(ns::Stream & stream, ns::Span<const BuildInputTriangles> build_inputs = {})
 		{
-			if (!buildInputs.empty())
-				m_triangleBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			if (!build_inputs.empty())
+				triangle_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::refit(stream, this->prepareBuildInputs());
+			AccelStruct::refit(stream, this->prepare_build_inputs());
 		}
 
 	private:
 
 		//!	@brief	Helper function to convert triangle build inputs to the generic `OptixBuildInput` format.
-		const std::vector<OptixBuildInput> & prepareBuildInputs()
+		const std::vector<OptixBuildInput> & prepare_build_inputs()
 		{
-			m_cachedBuildInputs.resize(m_triangleBuildInputs.size());
+			cached_build_inputs_.resize(triangle_build_inputs_.size());
 
-			for (size_t i = 0; i < m_cachedBuildInputs.size(); i++)
+			for (size_t i = 0; i < cached_build_inputs_.size(); i++)
 			{
-				m_cachedBuildInputs[i] = {};
-				m_cachedBuildInputs[i].type = OPTIX_BUILD_INPUT_TYPE_TRIANGLES;
-				m_cachedBuildInputs[i].triangleArray = m_triangleBuildInputs[i].native();
+				cached_build_inputs_[i] = {};
+				cached_build_inputs_[i].type = OPTIX_BUILD_INPUT_TYPE_TRIANGLES;
+				cached_build_inputs_[i].triangleArray = triangle_build_inputs_[i].native();
 			}
-			return m_cachedBuildInputs;
+			return cached_build_inputs_;
 		}
 
-		std::vector<BuildInputTriangles>	m_triangleBuildInputs;
+		std::vector<BuildInputTriangles>	triangle_build_inputs_;
 	};
 
 	/*****************************************************************************
@@ -230,55 +230,55 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//!	@brief	Constructs an empty AABB GAS associated with the given device context.
-		explicit AccelStructAabb(std::shared_ptr<class DeviceContext> deviceContext) : GeomAccelStruct(std::move(deviceContext)) {}
+		explicit AccelStructAabb(std::shared_ptr<class DeviceContext> device_ctx) : GeomAccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the AABB GAS from the supplied build inputs.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputAabbs> buildInputs, BuildOptions buildOptions)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputAabbs> build_inputs, BuildOptions build_options)
 		{
-			m_aabbBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			aabb_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::build(stream, allocator, this->prepareBuildInputs(), buildOptions);
+			AccelStruct::build(stream, allocator, this->prepare_build_inputs(), build_options);
 		}
 
 		//!	@brief	Rebuilds the AABB GAS from the supplied build inputs.
-		void rebuild(ns::Stream & stream, ns::Span<const BuildInputAabbs> buildInputs = {})
+		void rebuild(ns::Stream & stream, ns::Span<const BuildInputAabbs> build_inputs = {})
 		{
-			if (!buildInputs.empty())
-				m_aabbBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			if (!build_inputs.empty())
+				aabb_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::rebuild(stream, this->prepareBuildInputs());
+			AccelStruct::rebuild(stream, this->prepare_build_inputs());
 		}
 
 		//!	@brief	Refits the AABB GAS from the supplied build inputs.
-		void refit(ns::Stream & stream, ns::Span<const BuildInputAabbs> buildInputs = {})
+		void refit(ns::Stream & stream, ns::Span<const BuildInputAabbs> build_inputs = {})
 		{
-			if (!buildInputs.empty())
-				m_aabbBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			if (!build_inputs.empty())
+				aabb_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::refit(stream, this->prepareBuildInputs());
+			AccelStruct::refit(stream, this->prepare_build_inputs());
 		}
 
 	private:
 
 		//!	@brief	Helper function to convert custom primitive build inputs to the generic `OptixBuildInput` format.
-		const std::vector<OptixBuildInput> & prepareBuildInputs()
+		const std::vector<OptixBuildInput> & prepare_build_inputs()
 		{
-			m_cachedBuildInputs.resize(m_aabbBuildInputs.size());
+			cached_build_inputs_.resize(aabb_build_inputs_.size());
 
-			for (size_t i = 0; i < m_cachedBuildInputs.size(); i++)
+			for (size_t i = 0; i < cached_build_inputs_.size(); i++)
 			{
-				m_cachedBuildInputs[i] = {};
-				m_cachedBuildInputs[i].type = OPTIX_BUILD_INPUT_TYPE_CUSTOM_PRIMITIVES;
+				cached_build_inputs_[i] = {};
+				cached_build_inputs_[i].type = OPTIX_BUILD_INPUT_TYPE_CUSTOM_PRIMITIVES;
 			#if OPTIX_VERSION >= 70100
-				m_cachedBuildInputs[i].customPrimitiveArray = m_aabbBuildInputs[i].native();
+				cached_build_inputs_[i].customPrimitiveArray = aabb_build_inputs_[i].native();
 			#else
-				m_cachedBuildInputs[i].aabbArray = m_aabbBuildInputs[i].native();
+				cached_build_inputs_[i].aabbArray = aabb_build_inputs_[i].native();
 			#endif
 			}
-			return m_cachedBuildInputs;
+			return cached_build_inputs_;
 		}
 
-		std::vector<BuildInputAabbs>	m_aabbBuildInputs;
+		std::vector<BuildInputAabbs>	aabb_build_inputs_;
 	};
 
 	/*****************************************************************************
@@ -296,51 +296,51 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//!	@brief	Constructs an empty curve GAS associated with the given device context.
-		explicit AccelStructCurve(std::shared_ptr<class DeviceContext> deviceContext) : GeomAccelStruct(std::move(deviceContext)) {}
+		explicit AccelStructCurve(std::shared_ptr<class DeviceContext> device_ctx) : GeomAccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the curve GAS from the supplied build inputs.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputCurves> buildInputs, BuildOptions buildOptions)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputCurves> build_inputs, BuildOptions build_options)
 		{
-			m_curveBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			curve_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::build(stream, allocator, this->prepareBuildInputs(), buildOptions);
+			AccelStruct::build(stream, allocator, this->prepare_build_inputs(), build_options);
 		}
 
 		//!	@brief	Rebuilds the curve GAS from the supplied build inputs.
-		void rebuild(ns::Stream & stream, ns::Span<const BuildInputCurves> buildInputs = {})
+		void rebuild(ns::Stream & stream, ns::Span<const BuildInputCurves> build_inputs = {})
 		{
-			if (!buildInputs.empty())
-				m_curveBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			if (!build_inputs.empty())
+				curve_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::rebuild(stream, this->prepareBuildInputs());
+			AccelStruct::rebuild(stream, this->prepare_build_inputs());
 		}
 
 		//!	@brief	Refits the curve GAS from the supplied build inputs.
-		void refit(ns::Stream & stream, ns::Span<const BuildInputCurves> buildInputs = {})
+		void refit(ns::Stream & stream, ns::Span<const BuildInputCurves> build_inputs = {})
 		{
-			if (!buildInputs.empty())
-				m_curveBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			if (!build_inputs.empty())
+				curve_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::refit(stream, this->prepareBuildInputs());
+			AccelStruct::refit(stream, this->prepare_build_inputs());
 		}
 
 	private:
 
 		//!	@brief	Helper function to convert curve build inputs to the generic `OptixBuildInput` format.
-		const std::vector<OptixBuildInput> & prepareBuildInputs()
+		const std::vector<OptixBuildInput> & prepare_build_inputs()
 		{
-			m_cachedBuildInputs.resize(m_curveBuildInputs.size());
+			cached_build_inputs_.resize(curve_build_inputs_.size());
 
-			for (size_t i = 0; i < m_cachedBuildInputs.size(); i++)
+			for (size_t i = 0; i < cached_build_inputs_.size(); i++)
 			{
-				m_cachedBuildInputs[i] = {};
-				m_cachedBuildInputs[i].type = OPTIX_BUILD_INPUT_TYPE_CURVES;
-				m_cachedBuildInputs[i].curveArray = m_curveBuildInputs[i].native();
+				cached_build_inputs_[i] = {};
+				cached_build_inputs_[i].type = OPTIX_BUILD_INPUT_TYPE_CURVES;
+				cached_build_inputs_[i].curveArray = curve_build_inputs_[i].native();
 			}
-			return m_cachedBuildInputs;
+			return cached_build_inputs_;
 		}
 
-		std::vector<BuildInputCurves>		m_curveBuildInputs;
+		std::vector<BuildInputCurves>		curve_build_inputs_;
 	};
 #endif
 
@@ -359,51 +359,51 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//!	@brief	Constructs an empty sphere GAS associated with the given device context.
-		explicit AccelStructSphere(std::shared_ptr<class DeviceContext> deviceContext) : GeomAccelStruct(std::move(deviceContext)) {}
+		explicit AccelStructSphere(std::shared_ptr<class DeviceContext> device_ctx) : GeomAccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the sphere GAS from the supplied build inputs.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputSpheres> buildInputs, BuildOptions buildOptions)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputSpheres> build_inputs, BuildOptions build_options)
 		{
-			m_sphereBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			sphere_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::build(stream, allocator, this->prepareBuildInputs(), buildOptions);
+			AccelStruct::build(stream, allocator, this->prepare_build_inputs(), build_options);
 		}
 
 		//!	@brief	Rebuilds the sphere GAS from the supplied build inputs.
-		void rebuild(ns::Stream & stream, ns::Span<const BuildInputSpheres> buildInputs = {})
+		void rebuild(ns::Stream & stream, ns::Span<const BuildInputSpheres> build_inputs = {})
 		{
-			if (!buildInputs.empty())
-				m_sphereBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			if (!build_inputs.empty())
+				sphere_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::rebuild(stream, this->prepareBuildInputs());
+			AccelStruct::rebuild(stream, this->prepare_build_inputs());
 		}
 
 		//!	@brief	Refits the sphere GAS from the supplied build inputs.
-		void refit(ns::Stream & stream, ns::Span<const BuildInputSpheres> buildInputs = {})
+		void refit(ns::Stream & stream, ns::Span<const BuildInputSpheres> build_inputs = {})
 		{
-			if (!buildInputs.empty())
-				m_sphereBuildInputs.assign(buildInputs.begin(), buildInputs.end());
+			if (!build_inputs.empty())
+				sphere_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
 
-			AccelStruct::refit(stream, this->prepareBuildInputs());
+			AccelStruct::refit(stream, this->prepare_build_inputs());
 		}
 
 	private:
 
 		//!	@brief	Helper function to convert sphere build inputs to the generic `OptixBuildInput` format.
-		const std::vector<OptixBuildInput> & prepareBuildInputs()
+		const std::vector<OptixBuildInput> & prepare_build_inputs()
 		{
-			m_cachedBuildInputs.resize(m_sphereBuildInputs.size());
+			cached_build_inputs_.resize(sphere_build_inputs_.size());
 
-			for (size_t i = 0; i < m_cachedBuildInputs.size(); i++)
+			for (size_t i = 0; i < cached_build_inputs_.size(); i++)
 			{
-				m_cachedBuildInputs[i] = {};
-				m_cachedBuildInputs[i].type = OPTIX_BUILD_INPUT_TYPE_SPHERES;
-				m_cachedBuildInputs[i].sphereArray = m_sphereBuildInputs[i].native();
+				cached_build_inputs_[i] = {};
+				cached_build_inputs_[i].type = OPTIX_BUILD_INPUT_TYPE_SPHERES;
+				cached_build_inputs_[i].sphereArray = sphere_build_inputs_[i].native();
 			}
-			return m_cachedBuildInputs;
+			return cached_build_inputs_;
 		}
 
-		std::vector<BuildInputSpheres>		m_sphereBuildInputs;
+		std::vector<BuildInputSpheres>		sphere_build_inputs_;
 	};
 #endif
 
@@ -418,37 +418,37 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//!	@brief	Constructs an empty IAS associated with the given device context.
-		explicit InstAccelStruct(std::shared_ptr<class DeviceContext> deviceContext) : AccelStruct(std::move(deviceContext)) {}
+		explicit InstAccelStruct(std::shared_ptr<class DeviceContext> device_ctx) : AccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Uploads the current host-side instance data and then builds the IAS.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, dev::Span<const OptixInstance> instances, size_t numInstances, BuildOptions buildOptions)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, dev::Span<const OptixInstance> instances, size_t num_instances, BuildOptions build_options)
 		{
-			AccelStruct::build(stream, allocator, this->makeBuildInput(instances, numInstances), buildOptions);
+			AccelStruct::build(stream, allocator, this->makeBuildInput(instances, num_instances), build_options);
 		}
 
 		//!	@brief	Uploads the current host-side instance data and then rebuilds the IAS.
-		void rebuild(ns::Stream & stream, dev::Span<const OptixInstance> instances, size_t numInstances)
+		void rebuild(ns::Stream & stream, dev::Span<const OptixInstance> instances, size_t num_instances)
 		{
-			AccelStruct::rebuild(stream, this->makeBuildInput(instances, numInstances));
+			AccelStruct::rebuild(stream, this->makeBuildInput(instances, num_instances));
 		}
 
 		//!	@brief	Uploads the current host-side instance data and then refits the IAS.
-		void refit(ns::Stream & stream, dev::Span<const OptixInstance> instances, size_t numInstances)
+		void refit(ns::Stream & stream, dev::Span<const OptixInstance> instances, size_t num_instances)
 		{
-			AccelStruct::refit(stream, this->makeBuildInput(instances, numInstances));
+			AccelStruct::refit(stream, this->makeBuildInput(instances, num_instances));
 		}
 
 	private:
 
 		//!	@brief	Helper function to convert instance build input to the generic `OptixBuildInput` format.
-		std::vector<OptixBuildInput> & makeBuildInput(dev::Span<const OptixInstance> instances, size_t numInstances)
+		std::vector<OptixBuildInput> & makeBuildInput(dev::Span<const OptixInstance> instances, size_t num_instances)
 		{
-			m_cachedBuildInputs.resize(1);
-			m_cachedBuildInputs[0].type = OPTIX_BUILD_INPUT_TYPE_INSTANCES;
-			m_cachedBuildInputs[0].instanceArray.instances = (CUdeviceptr)instances.data();
-			m_cachedBuildInputs[0].instanceArray.numInstances = static_cast<unsigned int>(numInstances);
-			m_cachedBuildInputs[0].instanceArray.instanceStride = sizeof(OptixInstance);
-			return m_cachedBuildInputs;
+			cached_build_inputs_.resize(1);
+			cached_build_inputs_[0].type = OPTIX_BUILD_INPUT_TYPE_INSTANCES;
+			cached_build_inputs_[0].instanceArray.instances = (CUdeviceptr)instances.data();
+			cached_build_inputs_[0].instanceArray.numInstances = static_cast<unsigned int>(num_instances);
+			cached_build_inputs_[0].instanceArray.instanceStride = sizeof(OptixInstance);
+			return cached_build_inputs_;
 		}
 	};
 }

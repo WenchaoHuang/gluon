@@ -199,18 +199,18 @@ namespace PHOTON_NAMESPACE
 		 *			- Construct payload values for ray direction and ray origin.
 		 *			- Forward them to OptiX using `set_payload(...)`.
 		 */
-		RayDirType rayDir;
-		RayOrginType rayOrigin;
-		set_payload(rayOrigin);
-		set_payload(rayDir);
+		RayDirType ray_dir;
+		RayOrginType ray_origin;
+		set_payload(ray_origin);
+		set_payload(ray_dir);
 
 
 		/**
 		 *	Step-3:	In `__closesthit__`:
 		 *			- Retrieve the stored payload values using `get_payload<Type>()`.
 		 */
-		rayDir = get_payload<RayDirType>();
-		rayOrigin = get_payload<RayOrginType>();
-		rayOrigin = get_payload<float3, 4, 5, 6>();
+		ray_dir	  = get_payload<RayDirType>();
+		ray_origin = get_payload<RayOrginType>();
+		ray_origin = get_payload<float3, 4, 5, 6>();
 	}
 }

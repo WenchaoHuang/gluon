@@ -108,20 +108,20 @@ The following fragment matches the current module and program-group API. `ray_tr
 
 auto device = ns::Runtime::device(0);
 auto context = pt::DeviceContext::create(device);
-auto allocator = device->defaultAllocator();
-auto& stream = device->defaultStream();
+auto allocator = device->default_allocator();
+auto& stream = device->default_stream();
 
-OptixPipelineCompileOptions pipelineOptions{};
-pipelineOptions.pipelineLaunchParamsVariableName = "launchParams";
-pipelineOptions.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS;
+OptixPipelineCompileOptions pipeline_compile_options{};
+pipeline_compile_options.pipelineLaunchParamsVariableName = "launchParams";
+pipeline_compile_options.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS;
 
-auto module = context->createModule(ray_tracing_optixir, pipelineOptions);
+auto module = context->create_module(ray_tracing_optixir, pipeline_compile_options);
 
 auto raygen = pt::Program::raygen(module->entry("__raygen__main"));
 auto miss = pt::Program::miss(module->entry("__miss__main"));
 auto hit = pt::Program::hitgroup({}, {}, module->entry("__closesthit__main"));
 
-pt::Pipeline pipeline(context, {raygen, hit, miss}, pipelineOptions);
+pt::Pipeline pipeline(context, {raygen, hit, miss}, pipeline_compile_options);
 ```
 
 ### Typed triangle build input
@@ -133,15 +133,15 @@ Typed setters infer the OptiX format, element count, and stride from the device-
 #include <photon/accel_struct.h>
 #include <photon/build_inputs.h>
 
-ns::Array<float3> vertices(allocator, vertexCount);
-ns::Array<unsigned int> indices(allocator, indexCount);
+ns::Array<float3> vertices(allocator, vertex_count);
+ns::Array<unsigned int> indices(allocator, index_count);
 
-pt::BuildInputTriangles buildInput;
-buildInput.setVertexBuffer(vertices.span());
-buildInput.setIndexBuffer(indices.span());
+pt::BuildInputTriangles build_input;
+build_input.set_vertex_buffer(vertices.span());
+build_input.set_index_buffer(indices.span());
 
 pt::AccelStructTriangle gas(context);
-gas.build(stream, allocator, {buildInput}, {});
+gas.build(stream, allocator, {build_input}, {});
 ```
 
 For scalar triangle indices, the element count must be divisible by three. Photon groups the values into index triplets and selects the matching OptiX index format. Signed and unsigned integer storage is accepted intentionally; signed values keep their bit pattern and are interpreted through the corresponding unsigned OptiX format.
@@ -150,17 +150,17 @@ The same typed pattern is available for the other primitive families:
 
 ```cpp
 pt::BuildInputSpheres spheres;
-spheres.setVertexBuffer(centerBuffer.span());
-spheres.setRadiusBuffer(radiusBuffer.span());
+spheres.set_vertex_buffer(center_buffer.span());
+spheres.set_radius_buffer(radius_buffer.span());
 
 pt::BuildInputCurves curves;
-curves.setCurveType(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
-curves.setVertexBuffer(controlPointBuffer.span());
-curves.setWidthBuffer(widthBuffer.span());
-curves.setIndexBuffer(segmentIndexBuffer.span());
+curves.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
+curves.set_vertex_buffer(control_point_buffer.span());
+curves.set_width_buffer(width_buffer.span());
+curves.set_index_buffer(segment_index_buffer.span());
 
-pt::BuildInputAabbs customPrimitives;
-customPrimitives.setAabbBuffer(aabbBuffer.span());
+pt::BuildInputAabbs custom_primitives;
+custom_primitives.set_aabb_buffer(aabb_buffer.span());
 ```
 
 ### Explicit buffer layouts
@@ -168,29 +168,29 @@ customPrimitives.setAabbBuffer(aabbBuffer.span());
 Raw overloads accept device byte spans while preserving explicit format, count, stride, and element-size control. This is useful for padded or interleaved storage:
 
 ```cpp
-const dev::Span<const ns::byte> motionVertexBuffers[] = {
-    ns::as_bytes(vertexBuffer0.span()),
-    ns::as_bytes(vertexBuffer1.span()),
+const dev::Span<const ns::byte> motion_vertex_buffers[] = {
+    ns::as_bytes(vertex_buffer_0.span()),
+    ns::as_bytes(vertex_buffer_1.span()),
 };
 
-pt::BuildInputTriangles buildInput;
-buildInput.setVertexBuffers(
-    motionVertexBuffers,
+pt::BuildInputTriangles build_input;
+build_input.set_vertex_buffers(
+    motion_vertex_buffers,
     pt::VertexFormat::Float3,
-    vertexCount,
-    vertexStrideInBytes);
+    vertex_count,
+    vertex_stride_in_bytes);
 ```
 
 BuildInput objects own the host-side arrays required by OptiX, including the arrays of device addresses and geometry flags. They do **not** own the referenced GPU allocations; those buffers must remain valid while the acceleration structure is built, rebuilt, or refitted.
 
 ### Geometry flags and SBT offsets
 
-Geometry flags and `numSbtRecords` are configured together:
+Geometry flags and the SBT record count are configured together:
 
 ```cpp
-buildInput.setGeometryFlags(
+build_input.set_geometry_flags(
     OPTIX_GEOMETRY_FLAG_DISABLE_ANYHIT,
-    materialCount);
+    material_count);
 ```
 
 Alternatively, pass one flag for each SBT record:
@@ -201,13 +201,13 @@ const OptixGeometryFlags flags[] = {
     OPTIX_GEOMETRY_FLAG_DISABLE_ANYHIT,
 };
 
-buildInput.setGeometryFlags(flags);
+build_input.set_geometry_flags(flags);
 ```
 
 SBT index-offset buffers are configured independently and do not change the record count:
 
 ```cpp
-buildInput.setSbtIndexOffsets(materialIndexBuffer.span());
+build_input.set_sbt_index_offsets(material_index_buffer.span());
 ```
 
 ### Native OptiX descriptors
@@ -215,7 +215,7 @@ buildInput.setSbtIndexOffsets(materialIndexBuffer.span());
 `native()` returns a lightweight OptiX descriptor whose host pointers refer to storage owned by the BuildInput object:
 
 ```cpp
-OptixBuildInputTriangleArray native = buildInput.native();
+OptixBuildInputTriangleArray native = build_input.native();
 ```
 
 The returned host pointers remain valid only while the source BuildInput is alive and has not been modified. The concrete GAS classes avoid this lifetime hazard by storing copies of their BuildInput wrappers.

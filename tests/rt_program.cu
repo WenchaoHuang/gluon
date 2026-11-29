@@ -27,7 +27,7 @@
 #include "launch_params.h"
 #include <photon/macros.h>
 
-__RT_CONSTANT__ LaunchParams launchParams;
+__RT_CONSTANT__ LaunchParams launch_params;
 
 /*********************************************************************************
 *********************************    kernels    **********************************
@@ -35,7 +35,7 @@ __RT_CONSTANT__ LaunchParams launchParams;
 
 __RT_KERNEL__ void __raygen__()
 {
-	int seed = launchParams.seed;
+	int seed = launch_params.seed;
 
 	printf("seed[%d] = %d\n", optixGetLaunchIndex().x, seed);
 }

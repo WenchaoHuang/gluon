@@ -45,11 +45,11 @@ void test_pipeline()
 
 	assert(context->device() == device);
 
-	OptixPipelineCompileOptions pipelineCompileOptions = {};
-	pipelineCompileOptions.usesPrimitiveTypeFlags = OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE;
+	OptixPipelineCompileOptions pipeline_compile_options = {};
+	pipeline_compile_options.usesPrimitiveTypeFlags = OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE;
 
-	auto devProp = context->properties();
-	auto module = context->createModule(rt_program_optixir, pipelineCompileOptions);
+	auto dev_prop = context->properties();
+	auto module = context->create_module(rt_program_optixir, pipeline_compile_options);
 
 	auto entry0 = module->entry("");							//	error: empty function name
 	auto entry1 = module->entry("xxxxx");						//	error: invalid function name
@@ -75,9 +75,9 @@ void test_pipeline()
 	auto program_cg = pt::Program::callables(entry_dc, entry_cc);
 	auto program_ch = pt::Program::hitgroup({}, {}, entry_ch);
 
-	OptixBuiltinISOptions builtinISOptions = {};
-	builtinISOptions.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
-	auto builtin_is = context->getBuiltinISEntry(builtinISOptions, pipelineCompileOptions);
+	OptixBuiltinISOptions builtin_IS_options = {};
+	builtin_IS_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
+	auto builtin_is = context->get_builtin_IS_entry(builtin_IS_options, pipeline_compile_options);
 	auto program_bi = pt::Program::hitgroup(builtin_is, {}, entry_ch);
 
 	assert(builtin_is.module);
@@ -89,19 +89,19 @@ void test_pipeline()
 	assert(program_ch != nullptr);
 	assert(program_bi != nullptr);
 
-	ns::Array<LaunchParams>			launchParams(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		raygenRecord(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		missRecord(allocator, 1);
+	ns::Array<LaunchParams>			launch_params(allocator, 1);
+	ns::Array<pt::SbtRecord<>>		raygen_record(allocator, 1);
+	ns::Array<pt::SbtRecord<>>		miss_record(allocator, 1);
 
 	OptixShaderBindingTable sbt = {};
-	sbt.raygenRecord = CUdeviceptr(raygenRecord.data());
-	sbt.missRecordBase = CUdeviceptr(missRecord.data());
+	sbt.raygenRecord = CUdeviceptr(raygen_record.data());
+	sbt.missRecordBase = CUdeviceptr(miss_record.data());
 	sbt.missRecordStrideInBytes = sizeof(pt::SbtRecord<>);
 	sbt.missRecordCount = 1;
 
-	stream.memcpy<void>(missRecord.data(), program_ms->header().storage, sizeof(pt::SbtRecord<>));
-	stream.memcpy<void>(raygenRecord.data(), program_rg->header().storage, sizeof(pt::SbtRecord<>));
+	stream.memcpy<void>(miss_record.data(), program_ms->header().storage, sizeof(pt::SbtRecord<>));
+	stream.memcpy<void>(raygen_record.data(), program_rg->header().storage, sizeof(pt::SbtRecord<>));
 
-	pt::Pipeline pipeline = pt::Pipeline(context, { program_rg, program_ch, program_ms, program_bi }, pipelineCompileOptions);
-	pipeline.launch<LaunchParams>(stream, launchParams, sbt, 10, 1).sync();
+	pt::Pipeline pipeline = pt::Pipeline(context, { program_rg, program_ch, program_ms, program_bi }, pipeline_compile_options);
+	pipeline.launch<LaunchParams>(stream, launch_params, sbt, 10, 1).sync();
 }

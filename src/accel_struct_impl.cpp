@@ -33,44 +33,44 @@ PHOTON_USING_NAMESPACE
 *******************************    AccelStruct    ********************************
 *********************************************************************************/
 
-AccelStruct::AccelStruct(std::shared_ptr<DeviceContext> deviceContext) : m_deviceContext(deviceContext), m_hTraversable(0), m_headerSize(0)
+AccelStruct::AccelStruct(std::shared_ptr<DeviceContext> device_ctx) : device_ctx_(device_ctx), traversable_(0), header_size_(0)
 {
-	m_buildOptions = OptixAccelBuildOptions{};
+	build_options_ = OptixAccelBuildOptions{};
 }
 
 
-void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & buildInputs, BuildOptions buildOptions)
+void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & build_inputs, BuildOptions build_options)
 {
 	//	Compaction is intentionally not supported (see class doc for rationale).
 	//	Strip the flag and warn if the caller passed it anyway.
-	if (buildOptions.buildFlags & OPTIX_BUILD_FLAG_ALLOW_COMPACTION)
+	if (build_options.build_flags & OPTIX_BUILD_FLAG_ALLOW_COMPACTION)
 	{
-		buildOptions.buildFlags = OptixBuildFlags(buildOptions.buildFlags & ~OPTIX_BUILD_FLAG_ALLOW_COMPACTION);
+		build_options.build_flags = OptixBuildFlags(build_options.build_flags & ~OPTIX_BUILD_FLAG_ALLOW_COMPACTION);
 
 		NS_WARNING_LOG("OPTIX_BUILD_FLAG_ALLOW_COMPACTION is not supported and will be ignored.");
 	}
 
-	OptixAccelBufferSizes accelBufferSizes = {};
-	OptixAccelBuildOptions optixBuildOptions = {};
+	OptixAccelBufferSizes accel_buffer_sizes = {};
+	OptixAccelBuildOptions optix_build_options = {};
 
-	optixBuildOptions.buildFlags = buildOptions.buildFlags;
-	optixBuildOptions.operation = OPTIX_BUILD_OPERATION_BUILD;
-	optixBuildOptions.motionOptions = buildOptions.motionOptions;
+	optix_build_options.buildFlags = build_options.build_flags;
+	optix_build_options.operation = OPTIX_BUILD_OPERATION_BUILD;
+	optix_build_options.motionOptions = build_options.motion_options;
 
-	OptixResult err = optixAccelComputeMemoryUsage(m_deviceContext->handle(), &optixBuildOptions, buildInputs.data(), (uint32_t)buildInputs.size(), &accelBufferSizes);
+	OptixResult err = optixAccelComputeMemoryUsage(device_ctx_->handle(), &optix_build_options, build_inputs.data(), (uint32_t)build_inputs.size(), &accel_buffer_sizes);
 
 	if (err == OPTIX_SUCCESS)
 	{
-		buildOptions.headerSize = ns::align_up(buildOptions.headerSize, OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
+		build_options.header_size = ns::align_up(build_options.header_size, OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
 
-		m_tempBuffer.reallocate(allocator, NS_MAX(accelBufferSizes.tempSizeInBytes, accelBufferSizes.tempUpdateSizeInBytes));
+		tmp_buffer_.reallocate(allocator, NS_MAX(accel_buffer_sizes.tempSizeInBytes, accel_buffer_sizes.tempUpdateSizeInBytes));
 
-		//!	First \p headerSize bytes for storing user data.
-		m_outputBuffer.reallocate(allocator, buildOptions.headerSize + accelBufferSizes.outputSizeInBytes);
+		//!	First \p header_size bytes for storing user data.
+		output_buffer_.reallocate(allocator, build_options.header_size + accel_buffer_sizes.outputSizeInBytes);
 
-		err = optixAccelBuild(m_deviceContext->handle(), stream.handle(), &optixBuildOptions, buildInputs.data(), (uint32_t)buildInputs.size(),
-							  (CUdeviceptr)m_tempBuffer.data(), m_tempBuffer.size_bytes(), CUdeviceptr(m_outputBuffer.data() + buildOptions.headerSize),
-							  m_outputBuffer.size_bytes() - buildOptions.headerSize, &m_hTraversable, nullptr, 0);
+		err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &optix_build_options, build_inputs.data(), (uint32_t)build_inputs.size(),
+							  (CUdeviceptr)tmp_buffer_.data(), tmp_buffer_.size_bytes(), CUdeviceptr(output_buffer_.data() + build_options.header_size),
+							  output_buffer_.size_bytes() - build_options.header_size, &traversable_, nullptr, 0);
 	}
 
 	if (err != OPTIX_SUCCESS)
@@ -80,22 +80,22 @@ void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, const std::
 		throw err;
 	}
 
-	m_headerSize = buildOptions.headerSize;
-	m_buildOptions = optixBuildOptions;
+	header_size_ = build_options.header_size;
+	build_options_ = optix_build_options;
 }
 
 
-void AccelStruct::rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & buildInputs)
+void AccelStruct::rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs)
 {
-	if (m_hTraversable != 0)
+	if (traversable_ != 0)
 	{
 		OptixResult err = OPTIX_SUCCESS;
 
-		m_buildOptions.operation = OPTIX_BUILD_OPERATION_BUILD;
+		build_options_.operation = OPTIX_BUILD_OPERATION_BUILD;
 
-		err = optixAccelBuild(m_deviceContext->handle(), stream.handle(), &m_buildOptions, buildInputs.data(), (uint32_t)buildInputs.size(),
-							  (CUdeviceptr)m_tempBuffer.data(), m_tempBuffer.size_bytes(), CUdeviceptr(m_outputBuffer.data() + m_headerSize),
-							  m_outputBuffer.size_bytes() - m_headerSize, &m_hTraversable, nullptr, 0);
+		err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &build_options_, build_inputs.data(), (uint32_t)build_inputs.size(),
+							  (CUdeviceptr)tmp_buffer_.data(), tmp_buffer_.size_bytes(), CUdeviceptr(output_buffer_.data() + header_size_),
+							  output_buffer_.size_bytes() - header_size_, &traversable_, nullptr, 0);
 
 		if (err != OPTIX_SUCCESS)
 		{
@@ -107,17 +107,17 @@ void AccelStruct::rebuild(ns::Stream & stream, const std::vector<OptixBuildInput
 }
 
 
-void AccelStruct::refit(ns::Stream & stream, const std::vector<OptixBuildInput> & buildInputs)
+void AccelStruct::refit(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs)
 {
 	OptixResult err = OPTIX_SUCCESS;
 
-	if (this->allowUpdate() && (m_hTraversable != 0))
+	if (this->allow_update() && (traversable_ != 0))
 	{
-		m_buildOptions.operation = OPTIX_BUILD_OPERATION_UPDATE;
+		build_options_.operation = OPTIX_BUILD_OPERATION_UPDATE;
 
-		err = optixAccelBuild(m_deviceContext->handle(), stream.handle(), &m_buildOptions, buildInputs.data(), (uint32_t)buildInputs.size(),
-							  (CUdeviceptr)m_tempBuffer.data(), m_tempBuffer.size_bytes(), CUdeviceptr(m_outputBuffer.data() + m_headerSize),
-							  m_outputBuffer.size_bytes() - m_headerSize, &m_hTraversable, nullptr, 0);
+		err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &build_options_, build_inputs.data(), (uint32_t)build_inputs.size(),
+							  (CUdeviceptr)tmp_buffer_.data(), tmp_buffer_.size_bytes(), CUdeviceptr(output_buffer_.data() + header_size_),
+							  output_buffer_.size_bytes() - header_size_, &traversable_, nullptr, 0);
 
 		if (err != OPTIX_SUCCESS)
 		{
@@ -126,7 +126,7 @@ void AccelStruct::refit(ns::Stream & stream, const std::vector<OptixBuildInput> 
 			throw err;
 		}
 	}
-	else if (!this->allowUpdate())
+	else if (!this->allow_update())
 	{
 		NS_WARNING_LOG("Acceleration structure is non-updatable!");
 	}

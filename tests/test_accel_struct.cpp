@@ -35,24 +35,24 @@
 void test_accel_struct()
 {
 	auto device = ns::Runtime::device(0);
-	auto deviceContext = pt::DeviceContext::create(device);
+	auto device_ctx = pt::DeviceContext::create(device);
 	auto allocator = device->default_allocator();
 	auto & stream = device->default_stream();
 
 	//	Accel structs can be directly constructed by passing a device context.
-	auto instAccelStruct = std::make_unique<pt::InstAccelStruct>(deviceContext);
-	auto accelStructAabb = std::make_unique<pt::AccelStructAabb>(deviceContext);
-	auto accelStructTriangle = std::make_unique<pt::AccelStructTriangle>(deviceContext);
+	auto inst_accel_struct = std::make_unique<pt::InstAccelStruct>(device_ctx);
+	auto accel_struct_aabb = std::make_unique<pt::AccelStructAabb>(device_ctx);
+	auto accel_struct_triangle = std::make_unique<pt::AccelStructTriangle>(device_ctx);
 
-	assert(instAccelStruct != nullptr);
-	assert(accelStructAabb != nullptr);
-	assert(accelStructTriangle != nullptr);
+	assert(inst_accel_struct != nullptr);
+	assert(accel_struct_aabb != nullptr);
+	assert(accel_struct_triangle != nullptr);
 #if OPTIX_VERSION >= 70100
-	auto accelStructCurve = std::make_unique<pt::AccelStructCurve>(deviceContext);
-	assert(accelStructCurve != nullptr);
+	auto accel_struct_curve = std::make_unique<pt::AccelStructCurve>(device_ctx);
+	assert(accel_struct_curve != nullptr);
 #endif
 #if OPTIX_VERSION >= 70500
-	auto accelStructSphere = std::make_unique<pt::AccelStructSphere>(deviceContext);
-	assert(accelStructSphere != nullptr);
+	auto accel_struct_sphere = std::make_unique<pt::AccelStructSphere>(device_ctx);
+	assert(accel_struct_sphere != nullptr);
 #endif
 }

@@ -49,15 +49,15 @@ struct LaunchParams
 	unsigned int					height;
 
 	//	Camera
-	float3							camPos;
-	float3							camU;			//	camera right
-	float3							camV;			//	camera up
-	float3							camW;			//	camera forward (negative look direction)
+	float3							cam_pos;
+	float3							cam_u;			//	camera right
+	float3							cam_v;			//	camera up
+	float3							cam_w;			//	camera forward (negative look direction)
 
 	//	Light
-	float3							lightPos;
-	float3							lightColor;
-	float3							ambientColor;
+	float3							light_pos;
+	float3							light_color;
+	float3							ambient_color;
 
 	//	Scene traversable (IAS)
 	OptixTraversableHandle			traversable;
@@ -76,13 +76,13 @@ struct HitGroupData
 	dev::Ptr<const unsigned int>	indices;
 
 	//	For sphere geometry: center + radius arrays
-	dev::Ptr<const float3>			sphereCenters;
-	dev::Ptr<const float>			sphereRadii;
+	dev::Ptr<const float>			sphere_radii;
+	dev::Ptr<const float3>			sphere_centers;
 
 	//	For curve geometry: control point buffer
-	dev::Ptr<const float4>			curveControlPoints;
+	dev::Ptr<const float4>			curve_control_points;
 
 	//	For AABB geometry: center positions (custom primitive)
-	dev::Ptr<const float3>			aabbCenters;
-	float							aabbRadius;
+	dev::Ptr<const float3>			aabb_centers;
+	float							aabb_radius;
 };

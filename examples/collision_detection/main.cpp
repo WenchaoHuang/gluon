@@ -46,101 +46,101 @@ int main()
 	size_t count = 1000000;
 	std::default_random_engine	e;
 	std::uniform_real_distribution<float> d;
-	std::vector<ns::float3_16a>		leafPos(count);
-	std::vector<pt::Aabb>			leafAabb(count);
+	std::vector<ns::float3_16a>		leaf_pos(count);
+	std::vector<pt::Aabb>			leaf_aabb(count);
 
-	for (size_t i = 0; i < leafPos.size(); i++)
+	for (size_t i = 0; i < leaf_pos.size(); i++)
 	{
 		auto p = ns::float3_16a{ d(e), d(e), d(e) };
-		leafPos[i] = p;
-		leafAabb[i].lower.x = p.x - radius;
-		leafAabb[i].lower.y = p.y - radius;
-		leafAabb[i].lower.z = p.z - radius;
-		leafAabb[i].upper.x = p.x + radius;
-		leafAabb[i].upper.y = p.y + radius;
-		leafAabb[i].upper.z = p.z + radius;
+		leaf_pos[i] = p;
+		leaf_aabb[i].lower.x = p.x - radius;
+		leaf_aabb[i].lower.y = p.y - radius;
+		leaf_aabb[i].lower.z = p.z - radius;
+		leaf_aabb[i].upper.x = p.x + radius;
+		leaf_aabb[i].upper.y = p.y + radius;
+		leaf_aabb[i].upper.z = p.z + radius;
 	}
 	
 	//	context
 	auto device = ns::Runtime::device(0);
-	auto deviceContext = pt::DeviceContext::create(device);
+	auto device_ctx = pt::DeviceContext::create(device);
 	auto allocator = device->default_allocator();
 	auto & stream = device->default_stream();
 
 	//	pipeline
-	OptixModuleCompileOptions moduleCompileOptions = {};
-	OptixPipelineCompileOptions pipelineCompileOptions = {};
-	pipelineCompileOptions.pipelineLaunchParamsVariableName = "launchParams";
-	pipelineCompileOptions.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS;
-	auto module = deviceContext->createModule(collision_pipeline_optixir, pipelineCompileOptions, moduleCompileOptions);
+	OptixModuleCompileOptions module_compile_options = {};
+	OptixPipelineCompileOptions pipeline_compile_options = {};
+	pipeline_compile_options.pipelineLaunchParamsVariableName = "launch_params";
+	pipeline_compile_options.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS;
+	auto module = device_ctx->create_module(collision_pipeline_optixir, pipeline_compile_options, module_compile_options);
 
-	auto missProg = pt::Program::miss(module->entry("__miss__"));
-	auto raygenProg = pt::Program::raygen(module->entry("__raygen__"));
-	auto intersectionProg = pt::Program::hitgroup(module->entry("__intersection__"), {}, {});
+	auto miss_prog = pt::Program::miss(module->entry("__miss__"));
+	auto raygen_prog = pt::Program::raygen(module->entry("__raygen__"));
+	auto intersection_prog = pt::Program::hitgroup(module->entry("__intersection__"), {}, {});
 
-	pt::Pipeline pipeline(deviceContext, { raygenProg, intersectionProg, missProg }, pipelineCompileOptions);
+	pt::Pipeline pipeline(device_ctx, { raygen_prog, intersection_prog, miss_prog }, pipeline_compile_options);
 
 	//	device data
-	ns::Array<int>					devCount(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		devHitRecord(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		devMissRecord(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		devRaygenRecord(allocator, 1);
-	ns::Array<LaunchParams>			devLaunchParams(allocator, 1);
-	ns::Array<ns::float3_16a>		vertPos(allocator, leafPos.size());
-	ns::Array<pt::Aabb>				aabbBuffer(allocator, leafAabb.size());
-	stream.memcpy(aabbBuffer.data(), leafAabb.data(), leafAabb.size());
-	stream.memcpy(vertPos.data(), leafPos.data(), leafPos.size());
+	ns::Array<int>					dev_count(allocator, 1);
+	ns::Array<pt::SbtRecord<>>		dev_hit_record(allocator, 1);
+	ns::Array<pt::SbtRecord<>>		dev_miss_record(allocator, 1);
+	ns::Array<pt::SbtRecord<>>		dev_raygen_record(allocator, 1);
+	ns::Array<LaunchParams>			dev_launch_params(allocator, 1);
+	ns::Array<ns::float3_16a>		vert_pos(allocator, leaf_pos.size());
+	ns::Array<pt::Aabb>				aabb_buffer(allocator, leaf_aabb.size());
+	stream.memcpy(aabb_buffer.data(), leaf_aabb.data(), leaf_aabb.size());
+	stream.memcpy(vert_pos.data(), leaf_pos.data(), leaf_pos.size());
 
 	//	accel-struct
-	pt::AccelStructAabb accelStruct(deviceContext);
-	pt::BuildInputAabbs buildInput;
-	buildInput.setAabbBuffer(aabbBuffer.span());
+	pt::AccelStructAabb accel_struct(device_ctx);
+	pt::BuildInputAabbs build_input;
+	build_input.set_aabb_buffer(aabb_buffer.span());
 
-	pt::AccelStruct::BuildOptions buildOptions = { .headerSize = 200 };
+	pt::AccelStruct::BuildOptions build_options = { .header_size = 200 };
 
-	accelStruct.build(stream, allocator, { buildInput }, buildOptions);
+	accel_struct.build(stream, allocator, { build_input }, build_options);
 
 	//	launch parameters
-	LaunchParams hostLaunchParams = {};
-	hostLaunchParams.radius = radius;
-	hostLaunchParams.count = devCount;
-	hostLaunchParams.vertices = vertPos;
-	hostLaunchParams.traversable = accelStruct.handle();
+	LaunchParams host_launch_params = {};
+	host_launch_params.radius = radius;
+	host_launch_params.count = dev_count;
+	host_launch_params.vertices = vert_pos;
+	host_launch_params.traversable = accel_struct.handle();
 
 	//	Upload data
-	stream.memcpy(devLaunchParams.data(), &hostLaunchParams,  1);
-	stream.memcpy(&devMissRecord.data()->header, &missProg->header(), 1);
-	stream.memcpy(&devRaygenRecord.data()->header, &raygenProg->header(), 1);
-	stream.memcpy(&devHitRecord.data()->header, &intersectionProg->header(), 1);
+	stream.memcpy(dev_launch_params.data(), &host_launch_params,  1);
+	stream.memcpy(&dev_miss_record.data()->header, &miss_prog->header(), 1);
+	stream.memcpy(&dev_raygen_record.data()->header, &raygen_prog->header(), 1);
+	stream.memcpy(&dev_hit_record.data()->header, &intersection_prog->header(), 1);
 
 	//	SBT
 	OptixShaderBindingTable sbt = {};
-	sbt.raygenRecord = (CUdeviceptr)devRaygenRecord.data();
-	sbt.hitgroupRecordBase = (CUdeviceptr)devHitRecord.data();
+	sbt.raygenRecord = (CUdeviceptr)dev_raygen_record.data();
+	sbt.hitgroupRecordBase = (CUdeviceptr)dev_hit_record.data();
 	sbt.hitgroupRecordStrideInBytes = sizeof(pt::SbtRecord<>);
 	sbt.hitgroupRecordCount = 1;
-	sbt.missRecordBase = (CUdeviceptr)devMissRecord.data();
+	sbt.missRecordBase = (CUdeviceptr)dev_miss_record.data();
 	sbt.missRecordStrideInBytes = sizeof(pt::SbtRecord<>);
 	sbt.missRecordCount = 1;
 
-	std::future<std::chrono::nanoseconds> futureTimeCost;
-	stream.memset(devCount.data(), 0, devCount.size_bytes()).sync();
+	std::future<std::chrono::nanoseconds> future_time_cost;
+	stream.memset(dev_count.data(), 0, dev_count.size_bytes()).sync();
 	{
 		ns::ScopedTimer scopedTimer(stream);
 
-		pipeline.launch<LaunchParams>(stream, devLaunchParams, sbt, (int)count);
+		pipeline.launch<LaunchParams>(stream, dev_launch_params, sbt, (int)count);
 
-		futureTimeCost = scopedTimer.get_future();
+		future_time_cost = scopedTimer.get_future();
 	}
-	double timeCost = futureTimeCost.get().count() * 1e-3;
+	double time_cost = future_time_cost.get().count() * 1e-3;
 
 	//	Download data
-	int hostCount = 0;
-	stream.memcpy(&hostCount, devCount.data(), devCount.size()).sync();
+	int host_count = 0;
+	stream.memcpy(&host_count, dev_count.data(), dev_count.size()).sync();
 
 	//	Print result
 	float guess = 2.0f / 3.0f * 3.14159f * (count * radius) * (count * radius) * radius;
-	printf("\n guess count = %d, count = %d, ratio = %f, time = %fus.\n\n", (int)guess, hostCount, hostCount / float(guess), timeCost);
+	printf("\n guess count = %d, count = %d, ratio = %f, time = %fus.\n\n", (int)guess, host_count, host_count / float(guess), time_cost);
 
 	system("pause");
 

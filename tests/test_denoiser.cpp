@@ -34,8 +34,8 @@
 void test_denoiser()
 {
 	auto device = ns::Runtime::device(0);
-	auto deviceContext = pt::DeviceContext::create(device);
-	auto denoiser = deviceContext->createDenoiser();
+	auto device_ctx = pt::DeviceContext::create(device);
+	auto denoiser = device_ctx->create_denoiser();
 	auto allocator = device->default_allocator();
 
 #if OPTIX_VERSION > 70500
@@ -47,6 +47,6 @@ void test_denoiser()
 #endif
 	denoiser->preallocate(allocator, pt::Denoiser::Normal, 1024, 1024);
 
-	assert(denoiser->maxInputWidth() == 1024);
-	assert(denoiser->maxInputHeight() == 1024);
+	assert(denoiser->max_input_width() == 1024);
+	assert(denoiser->max_input_height() == 1024);
 }

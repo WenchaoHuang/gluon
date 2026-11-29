@@ -46,14 +46,14 @@
 	#include "easywin32.h"
 #endif
 
- /*********************************************************************************
- *******************************    Constants    **********************************
- *********************************************************************************/
+/*********************************************************************************
+*******************************    Constants    **********************************
+*********************************************************************************/
 
 static constexpr unsigned int IMAGE_WIDTH = 800;
 static constexpr unsigned int IMAGE_HEIGHT = 600;
 
-static inline unsigned char toDisplayByte(float value)
+static inline unsigned char to_display_byte(float value)
 {
 	value = std::fmax(value, 0.0f);
 	value = value / (1.0f + value);
@@ -63,7 +63,7 @@ static inline unsigned char toDisplayByte(float value)
 }
 
 /*********************************************************************************
-***************************    Host Vector Math    ********************************
+*****************************    Host Vector Math    *****************************
 *********************************************************************************/
 
 static inline float3 operator-(float3 a, float3 b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
@@ -82,14 +82,14 @@ static inline float3 normalize(float3 v)
 }
 
 /*********************************************************************************
-*************************    Helper: Build Triangle    ****************************
+**************************    Helper: Build Triangle    **************************
 *********************************************************************************/
 
 //	Creates a ground plane (two triangles forming a quad)
-static void buildTriangleGAS(pt::AccelStructTriangle & accelStruct,
-							 ns::Stream & stream, ns::AllocPtr allocator,
-							 ns::Array<float3> & vertexBuffer,
-							 ns::Array<unsigned int> & indexBuffer)
+static void build_triangle_gas(pt::AccelStructTriangle & accel_struct,
+							   ns::Stream & stream, ns::AllocPtr allocator,
+							   ns::Array<float3> & vertex_buffer,
+							   ns::Array<unsigned int> & index_buffer)
 {
 	//	Ground plane vertices
 	std::vector<float3> vertices = {
@@ -104,25 +104,25 @@ static void buildTriangleGAS(pt::AccelStructTriangle & accelStruct,
 		0, 3, 2,
 	};
 
-	vertexBuffer = ns::Array<float3>(allocator, vertices.size());
-	indexBuffer = ns::Array<unsigned int>(allocator, indices.size());
-	stream.memcpy(vertexBuffer.data(), vertices.data(), vertices.size());
-	stream.memcpy(indexBuffer.data(), indices.data(), indices.size());
+	vertex_buffer = ns::Array<float3>(allocator, vertices.size());
+	index_buffer = ns::Array<unsigned int>(allocator, indices.size());
+	stream.memcpy(vertex_buffer.data(), vertices.data(), vertices.size());
+	stream.memcpy(index_buffer.data(), indices.data(), indices.size());
 
-	pt::BuildInputTriangles buildInput;
-	buildInput.setIndexBuffer(indexBuffer.span());
-	buildInput.setVertexBuffer(vertexBuffer.span());
+	pt::BuildInputTriangles build_input;
+	build_input.set_index_buffer(index_buffer.span());
+	build_input.set_vertex_buffer(vertex_buffer.span());
 
-	accelStruct.build(stream, allocator, { buildInput }, {});
+	accel_struct.build(stream, allocator, { build_input }, {});
 }
 
 /*********************************************************************************
-*************************    Helper: Build Spheres    *****************************
+**************************    Helper: Build Spheres    ***************************
 *********************************************************************************/
 
-static void buildSphereGAS(pt::AccelStructSphere & accelStruct,
-						   ns::Stream & stream, ns::AllocPtr allocator,
-						   ns::Array<float3> & centerBuffer, ns::Array<float> & radiusBuffer)
+static void build_sphere_gas(pt::AccelStructSphere & accel_struct,
+							 ns::Stream & stream, ns::AllocPtr allocator,
+							 ns::Array<float3> & center_buffer, ns::Array<float> & radius_buffer)
 {
 	//	Sphere positions
 	std::vector<float3> centers = {
@@ -133,30 +133,30 @@ static void buildSphereGAS(pt::AccelStructSphere & accelStruct,
 
 	std::vector<float> radii = { 1.0f, 0.7f, 0.5f };
 
-	centerBuffer = ns::Array<float3>(allocator, centers.size());
-	radiusBuffer = ns::Array<float>(allocator, radii.size());
-	stream.memcpy(centerBuffer.data(), centers.data(), centers.size());
-	stream.memcpy(radiusBuffer.data(), radii.data(), radii.size());
+	center_buffer = ns::Array<float3>(allocator, centers.size());
+	radius_buffer = ns::Array<float>(allocator, radii.size());
+	stream.memcpy(center_buffer.data(), centers.data(), centers.size());
+	stream.memcpy(radius_buffer.data(), radii.data(), radii.size());
 
 	pt::BuildInputSpheres buildInput;
-	buildInput.setVertexBuffer(centerBuffer.span());
-	buildInput.setRadiusBuffer(radiusBuffer.span());
+	buildInput.set_vertex_buffer(center_buffer.span());
+	buildInput.set_radius_buffer(radius_buffer.span());
 
-	accelStruct.build(stream, allocator, { buildInput }, {});
+	accel_struct.build(stream, allocator, { buildInput }, {});
 }
 
 /*********************************************************************************
-*************************    Helper: Build Curves    ******************************
+***************************    Helper: Build Curves    ***************************
 *********************************************************************************/
 
-static void buildCurveGAS(pt::AccelStructCurve & accelStruct,
-						  ns::Stream & stream, ns::AllocPtr allocator,
-						  ns::Array<float4> & controlPointBuffer,
-						  ns::Array<float> & curveWidthBuffer,
-						  ns::Array<unsigned int> & curveIndexBuffer)
+static void build_curve_gas(pt::AccelStructCurve & accelStruct,
+							ns::Stream & stream, ns::AllocPtr allocator,
+							ns::Array<float4> & control_point_buffer,
+							ns::Array<float> & curve_width_buffer,
+							ns::Array<unsigned int> & curve_index_buffer)
 {
 	//	Quadratic B-spline curve: 4 control points (x, y, z, width)
-	std::vector<float4> controlPoints = {
+	std::vector<float4> control_points = {
 		{ -3.0f, -1.0f,  2.0f, 0.1f },
 		{ -2.0f,  1.0f,  2.0f, 0.12f },
 		{ -1.0f, -0.5f,  2.0f, 0.08f },
@@ -165,43 +165,43 @@ static void buildCurveGAS(pt::AccelStructCurve & accelStruct,
 	};
 
 	//	Segment indices (each segment uses 3 control points for quadratic)
-	std::vector<unsigned int> segmentIndices = { 0, 1, 2 };
-	std::vector<float> widths(controlPoints.size());
-	for (size_t i = 0; i < controlPoints.size(); i++)
+	std::vector<unsigned int> segment_indices = { 0, 1, 2 };
+	std::vector<float> widths(control_points.size());
+	for (size_t i = 0; i < control_points.size(); i++)
 	{
-		widths[i] = controlPoints[i].w;
+		widths[i] = control_points[i].w;
 	}
 
-	controlPointBuffer = ns::Array<float4>(allocator, controlPoints.size());
-	curveWidthBuffer = ns::Array<float>(allocator, widths.size());
-	curveIndexBuffer = ns::Array<unsigned int>(allocator, segmentIndices.size());
-	stream.memcpy(controlPointBuffer.data(), controlPoints.data(), controlPoints.size());
-	stream.memcpy(curveWidthBuffer.data(), widths.data(), widths.size());
-	stream.memcpy(curveIndexBuffer.data(), segmentIndices.data(), segmentIndices.size());
+	curve_width_buffer = ns::Array<float>(allocator, widths.size());
+	control_point_buffer = ns::Array<float4>(allocator, control_points.size());
+	curve_index_buffer = ns::Array<unsigned int>(allocator, segment_indices.size());
+	stream.memcpy(control_point_buffer.data(), control_points.data(), control_points.size());
+	stream.memcpy(curve_index_buffer.data(), segment_indices.data(), segment_indices.size());
+	stream.memcpy(curve_width_buffer.data(), widths.data(), widths.size());
 
-	pt::BuildInputCurves buildInput;
-	buildInput.setEndcapFlags(OPTIX_CURVE_ENDCAP_DEFAULT);
-	buildInput.setCurveType(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
-	buildInput.setVertexBuffers(controlPointBuffer.span());
-	buildInput.setWidthBuffer(curveWidthBuffer.span());
-	buildInput.setIndexBuffer(curveIndexBuffer.span());
+	pt::BuildInputCurves build_input;
+	build_input.set_endcap_flags(OPTIX_CURVE_ENDCAP_DEFAULT);
+	build_input.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
+	build_input.set_vertex_buffers(control_point_buffer.span());
+	build_input.set_width_buffer(curve_width_buffer.span());
+	build_input.set_index_buffer(curve_index_buffer.span());
 
-	accelStruct.build(stream, allocator, { buildInput }, {});
+	accelStruct.build(stream, allocator, { build_input }, {});
 }
 
 /*********************************************************************************
-**************************    Helper: Build AABBs    ******************************
+***************************    Helper: Build AABBs    ****************************
 *********************************************************************************/
 
-static void buildAabbGAS(pt::AccelStructAabb & accelStruct,
+static void build_aabb_gas(pt::AccelStructAabb & accelStruct,
 						 ns::Stream & stream, ns::AllocPtr allocator,
-						 ns::Array<pt::Aabb> & aabbBuffer,
-						 ns::Array<float3> & aabbCenterBuffer,
-						 float & outRadius)
+						 ns::Array<pt::Aabb> & aabb_buffer,
+						 ns::Array<float3> & aabb_center_buffer,
+						 float & out_radius)
 {
 	//	Custom spheres represented as AABBs
 	float radius = 0.4f;
-	outRadius = radius;
+	out_radius = radius;
 
 	std::vector<float3> centers = {
 		{  3.0f,  0.0f,  2.0f },
@@ -220,36 +220,36 @@ static void buildAabbGAS(pt::AccelStructAabb & accelStruct,
 		aabbs[i].upper.z = centers[i].z + radius;
 	}
 
-	aabbBuffer = ns::Array<pt::Aabb>(allocator, aabbs.size());
-	aabbCenterBuffer = ns::Array<float3>(allocator, centers.size());
-	stream.memcpy(aabbBuffer.data(), aabbs.data(), aabbs.size());
-	stream.memcpy(aabbCenterBuffer.data(), centers.data(), centers.size());
+	aabb_buffer = ns::Array<pt::Aabb>(allocator, aabbs.size());
+	aabb_center_buffer = ns::Array<float3>(allocator, centers.size());
+	stream.memcpy(aabb_buffer.data(), aabbs.data(), aabbs.size());
+	stream.memcpy(aabb_center_buffer.data(), centers.data(), centers.size());
 
-	pt::BuildInputAabbs buildInput;
-	buildInput.setAabbBuffer(aabbBuffer.span());
+	pt::BuildInputAabbs build_input;
+	build_input.set_aabb_buffer(aabb_buffer.span());
 
-	accelStruct.build(stream, allocator, { buildInput }, {});
+	accelStruct.build(stream, allocator, { build_input }, {});
 }
 
 /*********************************************************************************
-***********************    Helper: Write PPM Image    *****************************
+*************************    Helper: Write PPM Image    **************************
 *********************************************************************************/
 
-static void writePPM(const char * filename, const float3 * image, unsigned int width, unsigned int height)
+static void write_ppm(const char * file_name, const float3 * image, unsigned int width, unsigned int height)
 {
 	FILE * fp = nullptr;
 
 #ifdef _MSC_VER
-	if (fopen_s(&fp, filename, "wb") != 0)
+	if (fopen_s(&fp, file_name, "wb") != 0)
 	{
 		fp = nullptr;
 	}
 #else
-	fp = fopen(filename, "wb");
+	fp = fopen(file_name, "wb");
 #endif
 	if (!fp)
 	{
-		printf("Error: cannot open %s for writing.\n", filename);
+		printf("Error: cannot open %s for writing.\n", file_name);
 		return;
 	}
 
@@ -270,12 +270,12 @@ static void writePPM(const char * filename, const float3 * image, unsigned int w
 	}
 
 	fclose(fp);
-	printf("Image written to: %s\n", filename);
+	printf("Image written to: %s\n", file_name);
 }
 
 #ifdef _MSC_VER
 
-static std::vector<EzColorRGB> makePreviewImage(const float3 * image, unsigned int width, unsigned int height)
+static std::vector<EzColorRGB> make_preview_image(const float3 * image, unsigned int width, unsigned int height)
 {
 	std::vector<EzColorRGB> preview(width * height);
 
@@ -285,9 +285,9 @@ static std::vector<EzColorRGB> makePreviewImage(const float3 * image, unsigned i
 		{
 			const float3 c = image[(height - 1 - y) * width + x];
 			preview[y * width + x] = EzColorRGB{
-				toDisplayByte(c.x),
-				toDisplayByte(c.y),
-				toDisplayByte(c.z)
+				to_display_byte(c.x),
+				to_display_byte(c.y),
+				to_display_byte(c.z)
 			};
 		}
 	}
@@ -296,7 +296,7 @@ static std::vector<EzColorRGB> makePreviewImage(const float3 * image, unsigned i
 }
 
 
-static void showImageWindow(const EzColorRGB * image, unsigned int width, unsigned int height)
+static void show_image_window(const EzColorRGB * image, unsigned int width, unsigned int height)
 {
 	EzWindow window;
 	window.open("phong_scene", static_cast<int>(width), static_cast<int>(height));
@@ -344,7 +344,7 @@ int main()
 {
 	//	Initialize context and device
 	auto device = ns::Runtime::device(0);
-	auto deviceContext = pt::DeviceContext::create(device);
+	auto device_ctx = pt::DeviceContext::create(device);
 	auto allocator = device->default_allocator();
 	auto & stream = device->default_stream();
 
@@ -352,82 +352,82 @@ int main()
 	//	Pipeline setup
 	//	========================================================================
 
-	OptixModuleCompileOptions moduleCompileOptions = {};
-	OptixPipelineCompileOptions pipelineCompileOptions = {};
-	pipelineCompileOptions.pipelineLaunchParamsVariableName = "launchParams";
-	pipelineCompileOptions.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_LEVEL_INSTANCING;
-	pipelineCompileOptions.numPayloadValues = 3;
-	pipelineCompileOptions.numAttributeValues = 3;
-	pipelineCompileOptions.usesPrimitiveTypeFlags =
+	OptixModuleCompileOptions module_compile_options = {};
+	OptixPipelineCompileOptions pipeline_compile_options = {};
+	pipeline_compile_options.pipelineLaunchParamsVariableName = "launch_params";
+	pipeline_compile_options.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_LEVEL_INSTANCING;
+	pipeline_compile_options.numPayloadValues = 3;
+	pipeline_compile_options.numAttributeValues = 3;
+	pipeline_compile_options.usesPrimitiveTypeFlags =
 		OPTIX_PRIMITIVE_TYPE_FLAGS_TRIANGLE |
 		OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE |
 		OPTIX_PRIMITIVE_TYPE_FLAGS_ROUND_QUADRATIC_BSPLINE |
 		OPTIX_PRIMITIVE_TYPE_FLAGS_CUSTOM;
 
-	auto module = deviceContext->createModule(phong_scene_optixir, pipelineCompileOptions, moduleCompileOptions);
+	auto module = device_ctx->create_module(phong_scene_optixir, pipeline_compile_options, module_compile_options);
 
 	//	Programs
-	auto progRaygen = pt::Program::raygen(module->entry("__raygen__"));
-	auto progMiss = pt::Program::miss(module->entry("__miss__"));
+	auto prog_raygen = pt::Program::raygen(module->entry("__raygen__"));
+	auto prog_miss = pt::Program::miss(module->entry("__miss__"));
 
 	//	Hitgroup for triangles (built-in intersection)
-	auto progHitTriangle = pt::Program::hitgroup({}, {}, module->entry("__closesthit__triangle"));
+	auto prog_hit_triangle = pt::Program::hitgroup({}, {}, module->entry("__closesthit__triangle"));
 
 	//	Hitgroup for spheres (built-in intersection)
-	OptixBuiltinISOptions sphereISOptions = {};
-	sphereISOptions.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
-	auto sphereIS = deviceContext->getBuiltinISEntry(sphereISOptions, pipelineCompileOptions);
-	auto progHitSphere = pt::Program::hitgroup(sphereIS, {}, module->entry("__closesthit__sphere"));
+	OptixBuiltinISOptions sphere_options = {};
+	sphere_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
+	auto sphere_is = device_ctx->get_builtin_IS_entry(sphere_options, pipeline_compile_options);
+	auto prog_hit_sphere = pt::Program::hitgroup(sphere_is, {}, module->entry("__closesthit__sphere"));
 
 	//	Hitgroup for curves (built-in intersection)
-	OptixBuiltinISOptions curveISOptions = {};
-	curveISOptions.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE;
-	auto curveIS = deviceContext->getBuiltinISEntry(curveISOptions, pipelineCompileOptions);
-	auto progHitCurve = pt::Program::hitgroup(curveIS, {}, module->entry("__closesthit__curve"));
+	OptixBuiltinISOptions curve_is_options = {};
+	curve_is_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE;
+	auto curve_is = device_ctx->get_builtin_IS_entry(curve_is_options, pipeline_compile_options);
+	auto prog_hit_curve = pt::Program::hitgroup(curve_is, {}, module->entry("__closesthit__curve"));
 
 	//	Hitgroup for AABB custom primitives (custom intersection)
-	auto progHitAabb = pt::Program::hitgroup(module->entry("__intersection__aabb"), {}, module->entry("__closesthit__aabb"));
+	auto prog_hit_aabb = pt::Program::hitgroup(module->entry("__intersection__aabb"), {}, module->entry("__closesthit__aabb"));
 
-	pt::Pipeline pipeline(deviceContext,
-						  { progRaygen, progMiss, progHitTriangle, progHitSphere, progHitCurve, progHitAabb },
-						  pipelineCompileOptions);
+	pt::Pipeline pipeline(device_ctx,
+						  { prog_raygen, prog_miss, prog_hit_triangle, prog_hit_sphere, prog_hit_curve, prog_hit_aabb },
+						  pipeline_compile_options);
 
 	//	========================================================================
 	//	Build Geometry Acceleration Structures (GAS)
 	//	========================================================================
 
 	//	--- 1. Triangle GAS (ground plane) ---
-	ns::Array<float3> triVertices;
-	ns::Array<unsigned int> triIndices;
-	pt::AccelStructTriangle triangleGAS(deviceContext);
-	buildTriangleGAS(triangleGAS, stream, allocator, triVertices, triIndices);
+	ns::Array<float3> triangle_vertices;
+	ns::Array<unsigned int> triangle_indices;
+	pt::AccelStructTriangle triangle_gas(device_ctx);
+	build_triangle_gas(triangle_gas, stream, allocator, triangle_vertices, triangle_indices);
 
 	//	--- 2. Sphere GAS ---
-	ns::Array<float3> sphereCenters;
-	ns::Array<float> sphereRadii;
-	pt::AccelStructSphere sphereGAS(deviceContext);
-	buildSphereGAS(sphereGAS, stream, allocator, sphereCenters, sphereRadii);
+	ns::Array<float> sphere_radii;
+	ns::Array<float3> sphere_centers;
+	pt::AccelStructSphere sphere_gas(device_ctx);
+	build_sphere_gas(sphere_gas, stream, allocator, sphere_centers, sphere_radii);
 
 	//	--- 3. Curve GAS ---
-	ns::Array<float4> curveControlPoints;
-	ns::Array<float> curveWidths;
-	ns::Array<unsigned int> curveIndices;
-	pt::AccelStructCurve curveGAS(deviceContext);
-	buildCurveGAS(curveGAS, stream, allocator, curveControlPoints, curveWidths, curveIndices);
+	ns::Array<float> curve_widths;
+	ns::Array<float4> curve_control_points;
+	ns::Array<unsigned int> curve_indices;
+	pt::AccelStructCurve curve_gas(device_ctx);
+	build_curve_gas(curve_gas, stream, allocator, curve_control_points, curve_widths, curve_indices);
 
 	//	--- 4. AABB GAS (custom primitives) ---
-	ns::Array<pt::Aabb> aabbBuffer;
-	ns::Array<float3> aabbCenters;
-	float aabbRadius = 0.0f;
-	pt::AccelStructAabb aabbGAS(deviceContext);
-	buildAabbGAS(aabbGAS, stream, allocator, aabbBuffer, aabbCenters, aabbRadius);
+	float aabb_radius = 0.0f;
+	ns::Array<float3> aabb_centers;
+	ns::Array<pt::Aabb> aabb_buffer;
+	pt::AccelStructAabb aabb_gas(device_ctx);
+	build_aabb_gas(aabb_gas, stream, allocator, aabb_buffer, aabb_centers, aabb_radius);
 
 	//	========================================================================
 	//	Build Instance Acceleration Structure (IAS) - uses all GAS types
 	//	========================================================================
 
 	//	Define instance transforms (identity for simplicity)
-	auto makeIdentityTransform = []()
+	auto make_identity_transform = []()
 	{
 		float transform[12] = {
 			1.0f, 0.0f, 0.0f, 0.0f,
@@ -443,97 +443,97 @@ int main()
 	std::vector<OptixInstance> instances(4);
 
 	//	Instance 0: Triangle ground plane
-	instances[0] = makeIdentityTransform();
+	instances[0] = make_identity_transform();
 	instances[0].instanceId = 0;
 	instances[0].sbtOffset = 0;		//	hitgroup index 0
-	instances[0].traversableHandle = triangleGAS.handle();
+	instances[0].traversableHandle = triangle_gas.handle();
 
 	//	Instance 1: Spheres
-	instances[1] = makeIdentityTransform();
+	instances[1] = make_identity_transform();
 	instances[1].instanceId = 1;
 	instances[1].sbtOffset = 1;		//	hitgroup index 1
-	instances[1].traversableHandle = sphereGAS.handle();
+	instances[1].traversableHandle = sphere_gas.handle();
 
 	//	Instance 2: Curves
-	instances[2] = makeIdentityTransform();
+	instances[2] = make_identity_transform();
 	instances[2].instanceId = 2;
 	instances[2].sbtOffset = 2;		//	hitgroup index 2
-	instances[2].traversableHandle = curveGAS.handle();
+	instances[2].traversableHandle = curve_gas.handle();
 
 	//	Instance 3: AABB custom primitives
-	instances[3] = makeIdentityTransform();
+	instances[3] = make_identity_transform();
 	instances[3].instanceId = 3;
 	instances[3].sbtOffset = 3;		//	hitgroup index 3
-	instances[3].traversableHandle = aabbGAS.handle();
+	instances[3].traversableHandle = aabb_gas.handle();
 
 	//	Upload instances to device
-	ns::Array<OptixInstance> devInstances(allocator, instances.size());
-	stream.memcpy(devInstances.data(), instances.data(), instances.size());
+	ns::Array<OptixInstance> dev_instances(allocator, instances.size());
+	stream.memcpy(dev_instances.data(), instances.data(), instances.size());
 
 	//	Build IAS
-	pt::InstAccelStruct ias(deviceContext);
-	pt::AccelStruct::BuildOptions iasBuildOptions = {};
-	ias.build(stream, allocator, devInstances.span(), instances.size(), iasBuildOptions);
+	pt::InstAccelStruct ias(device_ctx);
+	pt::AccelStruct::BuildOptions ias_build_options = {};
+	ias.build(stream, allocator, dev_instances.span(), instances.size(), ias_build_options);
 
 	//	========================================================================
 	//	SBT (Shader Binding Table) setup
 	//	========================================================================
 
 	//	Materials
-	Material matGround = { { 0.3f, 0.6f, 0.3f }, { 0.2f, 0.2f, 0.2f }, 16.0f };
-	Material matSphere = { { 0.8f, 0.2f, 0.2f }, { 1.0f, 1.0f, 1.0f }, 64.0f };
-	Material matCurve = { { 0.2f, 0.2f, 0.8f }, { 0.5f, 0.5f, 0.5f }, 32.0f };
-	Material matAabb = { { 0.8f, 0.6f, 0.1f }, { 1.0f, 1.0f, 1.0f }, 48.0f };
+	Material mat_ground = { { 0.3f, 0.6f, 0.3f }, { 0.2f, 0.2f, 0.2f }, 16.0f };
+	Material mat_sphere = { { 0.8f, 0.2f, 0.2f }, { 1.0f, 1.0f, 1.0f }, 64.0f };
+	Material mat_curve = { { 0.2f, 0.2f, 0.8f }, { 0.5f, 0.5f, 0.5f }, 32.0f };
+	Material mat_aabb = { { 0.8f, 0.6f, 0.1f }, { 1.0f, 1.0f, 1.0f }, 48.0f };
 
 	//	HitGroup SBT data
-	HitGroupData hitDataTriangle = {};
-	hitDataTriangle.material = matGround;
-	hitDataTriangle.vertices = dev::Ptr<const float3>(triVertices.data(), triVertices.size());
-	hitDataTriangle.indices = dev::Ptr<const unsigned int>(triIndices.data(), triIndices.size());
+	HitGroupData hit_data_triangle = {};
+	hit_data_triangle.material = mat_ground;
+	hit_data_triangle.vertices = dev::Ptr<const float3>(triangle_vertices.data(), triangle_vertices.size());
+	hit_data_triangle.indices = dev::Ptr<const unsigned int>(triangle_indices.data(), triangle_indices.size());
 
-	HitGroupData hitDataSphere = {};
-	hitDataSphere.material = matSphere;
-	hitDataSphere.sphereCenters = dev::Ptr<const float3>(sphereCenters.data(), sphereCenters.size());
-	hitDataSphere.sphereRadii = dev::Ptr<const float>(sphereRadii.data(), sphereRadii.size());
+	HitGroupData hit_data_sphere = {};
+	hit_data_sphere.material = mat_sphere;
+	hit_data_sphere.sphere_centers = dev::Ptr<const float3>(sphere_centers.data(), sphere_centers.size());
+	hit_data_sphere.sphere_radii = dev::Ptr<const float>(sphere_radii.data(), sphere_radii.size());
 
-	HitGroupData hitDataCurve = {};
-	hitDataCurve.material = matCurve;
-	hitDataCurve.curveControlPoints = dev::Ptr<const float4>(curveControlPoints.data(), curveControlPoints.size());
+	HitGroupData hit_data_curve = {};
+	hit_data_curve.material = mat_curve;
+	hit_data_curve.curve_control_points = dev::Ptr<const float4>(curve_control_points.data(), curve_control_points.size());
 
-	HitGroupData hitDataAabb = {};
-	hitDataAabb.material = matAabb;
-	hitDataAabb.aabbCenters = dev::Ptr<const float3>(aabbCenters.data(), aabbCenters.size());
-	hitDataAabb.aabbRadius = aabbRadius;
+	HitGroupData hit_data_aabb = {};
+	hit_data_aabb.material = mat_aabb;
+	hit_data_aabb.aabb_centers = dev::Ptr<const float3>(aabb_centers.data(), aabb_centers.size());
+	hit_data_aabb.aabb_radius = aabb_radius;
 
 	//	Allocate SBT records on device
-	ns::Array<pt::SbtRecord<>>				devRaygenRecord(allocator, 1);
-	ns::Array<pt::SbtRecord<>>				devMissRecord(allocator, 1);
-	ns::Array<pt::SbtRecord<HitGroupData>>	devHitRecords(allocator, 4);
+	ns::Array<pt::SbtRecord<>>				dev_raygen_record(allocator, 1);
+	ns::Array<pt::SbtRecord<>>				dev_miss_record(allocator, 1);
+	ns::Array<pt::SbtRecord<HitGroupData>>	dev_hit_records(allocator, 4);
 
 	//	Upload raygen & miss SBT headers
-	stream.memcpy(&devRaygenRecord.data()->header, &progRaygen->header(), 1);
-	stream.memcpy(&devMissRecord.data()->header, &progMiss->header(), 1);
+	stream.memcpy(&dev_raygen_record.data()->header, &prog_raygen->header(), 1);
+	stream.memcpy(&dev_miss_record.data()->header, &prog_miss->header(), 1);
 
 	//	Upload hitgroup SBT records
-	pt::SbtRecord<HitGroupData> hitRecords[4];
-	memcpy(&hitRecords[0].header, &progHitTriangle->header(), sizeof(pt::SbtHeader));
-	hitRecords[0].data = hitDataTriangle;
-	memcpy(&hitRecords[1].header, &progHitSphere->header(), sizeof(pt::SbtHeader));
-	hitRecords[1].data = hitDataSphere;
-	memcpy(&hitRecords[2].header, &progHitCurve->header(), sizeof(pt::SbtHeader));
-	hitRecords[2].data = hitDataCurve;
-	memcpy(&hitRecords[3].header, &progHitAabb->header(), sizeof(pt::SbtHeader));
-	hitRecords[3].data = hitDataAabb;
+	pt::SbtRecord<HitGroupData> hit_records[4];
+	memcpy(&hit_records[0].header, &prog_hit_triangle->header(), sizeof(pt::SbtHeader));
+	hit_records[0].data = hit_data_triangle;
+	memcpy(&hit_records[1].header, &prog_hit_sphere->header(), sizeof(pt::SbtHeader));
+	hit_records[1].data = hit_data_sphere;
+	memcpy(&hit_records[2].header, &prog_hit_curve->header(), sizeof(pt::SbtHeader));
+	hit_records[2].data = hit_data_curve;
+	memcpy(&hit_records[3].header, &prog_hit_aabb->header(), sizeof(pt::SbtHeader));
+	hit_records[3].data = hit_data_aabb;
 
-	stream.memcpy(devHitRecords.data(), hitRecords, 4);
+	stream.memcpy(dev_hit_records.data(), hit_records, 4);
 
 	//	Fill SBT struct
 	OptixShaderBindingTable sbt = {};
-	sbt.raygenRecord = (CUdeviceptr)devRaygenRecord.data();
-	sbt.missRecordBase = (CUdeviceptr)devMissRecord.data();
+	sbt.raygenRecord = (CUdeviceptr)dev_raygen_record.data();
+	sbt.missRecordBase = (CUdeviceptr)dev_miss_record.data();
 	sbt.missRecordStrideInBytes = sizeof(pt::SbtRecord<>);
 	sbt.missRecordCount = 1;
-	sbt.hitgroupRecordBase = (CUdeviceptr)devHitRecords.data();
+	sbt.hitgroupRecordBase = (CUdeviceptr)dev_hit_records.data();
 	sbt.hitgroupRecordStrideInBytes = sizeof(pt::SbtRecord<HitGroupData>);
 	sbt.hitgroupRecordCount = 4;
 
@@ -541,62 +541,62 @@ int main()
 	//	Launch parameters
 	//	========================================================================
 
-	LaunchParams hostParams = {};
-	hostParams.width = IMAGE_WIDTH;
-	hostParams.height = IMAGE_HEIGHT;
+	LaunchParams host_params = {};
+	host_params.width = IMAGE_WIDTH;
+	host_params.height = IMAGE_HEIGHT;
 
 	//	Camera setup (look at origin from slightly above)
-	hostParams.camPos = { 0.0f, 2.0f, 8.0f };
+	host_params.cam_pos = { 0.0f, 2.0f, 8.0f };
 	float3 lookAt = { 0.0f, 0.0f, 0.0f };
 	float3 up = { 0.0f, 1.0f, 0.0f };
-	float3 w = normalize(hostParams.camPos - lookAt);	//	camera forward (away from scene)
+	float3 w = normalize(host_params.cam_pos - lookAt);	//	camera forward (away from scene)
 	float3 u = normalize(cross(up, w));					//	camera right
 	float3 v = cross(w, u);								//	camera up
 
-	float fovY = 45.0f * 3.14159265f / 180.0f;
+	float fovy = 45.0f * 3.14159265f / 180.0f;
 	float aspect = float(IMAGE_WIDTH) / float(IMAGE_HEIGHT);
-	float halfH = std::tan(fovY * 0.5f);
-	float halfW = halfH * aspect;
+	float half_height = std::tan(fovy * 0.5f);
+	float half_width = half_height * aspect;
 
-	hostParams.camU = { halfW * u.x, halfW * u.y, halfW * u.z };
-	hostParams.camV = { halfH * v.x, halfH * v.y, halfH * v.z };
-	hostParams.camW = { -w.x, -w.y, -w.z };
+	host_params.cam_u = { half_width * u.x, half_width * u.y, half_width * u.z };
+	host_params.cam_v = { half_height * v.x, half_height * v.y, half_height * v.z };
+	host_params.cam_w = { -w.x, -w.y, -w.z };
 
 	//	Light
-	hostParams.lightPos = { 5.0f, 10.0f, 5.0f };
-	hostParams.lightColor = { 1.0f, 1.0f, 0.95f };
-	hostParams.ambientColor = { 0.1f, 0.1f, 0.15f };
+	host_params.light_pos = { 5.0f, 10.0f, 5.0f };
+	host_params.light_color = { 1.0f, 1.0f, 0.95f };
+	host_params.ambient_color = { 0.1f, 0.1f, 0.15f };
 
 	//	Scene traversable
-	hostParams.traversable = ias.handle();
+	host_params.traversable = ias.handle();
 
 	//	Allocate output image
-	ns::Array<float3> devImage(allocator, IMAGE_WIDTH * IMAGE_HEIGHT);
-	hostParams.image = dev::Ptr<float3>(devImage.data(), devImage.size());
+	ns::Array<float3> dev_image(allocator, IMAGE_WIDTH * IMAGE_HEIGHT);
+	host_params.image = dev::Ptr<float3>(dev_image.data(), dev_image.size());
 
 	//	Upload launch params
-	ns::Array<LaunchParams> devLaunchParams(allocator, 1);
-	stream.memcpy(devLaunchParams.data(), &hostParams, 1);
+	ns::Array<LaunchParams> dev_launch_params(allocator, 1);
+	stream.memcpy(dev_launch_params.data(), &host_params, 1);
 
 	//	========================================================================
 	//	Launch
 	//	========================================================================
 
-	pipeline.launch<LaunchParams>(stream, devLaunchParams, sbt, IMAGE_WIDTH, IMAGE_HEIGHT);
+	pipeline.launch<LaunchParams>(stream, dev_launch_params, sbt, IMAGE_WIDTH, IMAGE_HEIGHT);
 	stream.sync();
 
 	//	========================================================================
 	//	Download and save image
 	//	========================================================================
 
-	std::vector<float3> hostImage(IMAGE_WIDTH * IMAGE_HEIGHT);
-	stream.memcpy(hostImage.data(), devImage.data(), devImage.size()).sync();
+	std::vector<float3> host_image(IMAGE_WIDTH * IMAGE_HEIGHT);
+	stream.memcpy(host_image.data(), dev_image.data(), dev_image.size()).sync();
 
 #ifdef _MSC_VER
-	auto previewImage = makePreviewImage(hostImage.data(), IMAGE_WIDTH, IMAGE_HEIGHT);
-	showImageWindow(previewImage.data(), IMAGE_WIDTH, IMAGE_HEIGHT);
+	auto preview_image = make_preview_image(host_image.data(), IMAGE_WIDTH, IMAGE_HEIGHT);
+	show_image_window(preview_image.data(), IMAGE_WIDTH, IMAGE_HEIGHT);
 #else
-	writePPM("phong_scene.ppm", hostImage.data(), IMAGE_WIDTH, IMAGE_HEIGHT);
+	write_ppm("phong_scene.ppm", host_image.data(), IMAGE_WIDTH, IMAGE_HEIGHT);
 #endif
 
 	printf("\nPhong scene rendered successfully!\n");

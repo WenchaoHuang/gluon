@@ -58,22 +58,22 @@ namespace PHOTON_NAMESPACE
 
 	public:
 
-		ModuleImpl(std::shared_ptr<DeviceContext> deviceContext, OptixModule hModule);
+		ModuleImpl(std::shared_ptr<DeviceContext> device_ctx, OptixModule module);
 
 		~ModuleImpl();
 
 	public:
 
-		OptixModule handle() const { return m_hModule; }
+		OptixModule handle() const { return module_; }
 
 		virtual ProgramEntry entry(const std::string & funcName) override;
 
-		std::shared_ptr<DeviceContext> deviceContext() const { return m_deviceContext; }
+		std::shared_ptr<DeviceContext> device_context() const { return device_ctx_; }
 
 	private:
 
-		const std::shared_ptr<DeviceContext>		m_deviceContext;
-		const OptixModule							m_hModule;
+		const std::shared_ptr<DeviceContext>		device_ctx_;
+		const OptixModule							module_;
 	};
 
 	/*****************************************************************************
@@ -85,21 +85,21 @@ namespace PHOTON_NAMESPACE
 
 	public:
 
-		ProgramImpl(std::shared_ptr<DeviceContext> context, OptixProgramGroup hProgramGroup, ProgramType type);
+		ProgramImpl(std::shared_ptr<DeviceContext> context, OptixProgramGroup program_group, ProgramType type);
 
 		~ProgramImpl();
 
 	public:
 
-		virtual const SbtHeader & header() const override { return m_header; }
+		virtual const SbtHeader & header() const override { return header_; }
 
-		OptixProgramGroup handle() { return m_hProgramGroup; }
+		OptixProgramGroup handle() { return program_group_; }
 
 	private:
 
-		const OptixProgramGroup						m_hProgramGroup;
-		const std::shared_ptr<DeviceContext>		m_deviceContext;
-		const ProgramType							m_progType;
-		SbtHeader									m_header;
+		const OptixProgramGroup						program_group_;
+		const std::shared_ptr<DeviceContext>		device_ctx_;
+		const ProgramType							prog_type_;
+		SbtHeader									header_;
 	};
 }

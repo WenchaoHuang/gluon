@@ -32,17 +32,17 @@ PHOTON_USING_NAMESPACE
 *****************************    queryProgramType    *****************************
 *********************************************************************************/
 
-static ProgramType queryProgramType(const std::string & funcName)
+static ProgramType queryProgramType(const std::string & func_name)
 {
-	if (funcName.starts_with("__miss__"))							return ProgramType::Miss;
-	else if (funcName.starts_with("__raygen__"))					return ProgramType::Raygen;
-	else if (funcName.starts_with("__anyhit__"))					return ProgramType::AnyHit;
-	else if (funcName.starts_with("__exception__"))					return ProgramType::Exception;
-	else if (funcName.starts_with("__closesthit__"))				return ProgramType::ClosestHit;
-	else if (funcName.starts_with("__intersection__"))				return ProgramType::Intersection;
-	else if (funcName.starts_with("__direct_callable__"))			return ProgramType::DirectCallable;
-	else if (funcName.starts_with("__builtin_intersection__"))		return ProgramType::BuiltinIntersection;
-	else if (funcName.starts_with("__continuation_callable__"))		return ProgramType::ContinuationCallable;
+	if (func_name.starts_with("__miss__"))							return ProgramType::Miss;
+	else if (func_name.starts_with("__raygen__"))					return ProgramType::Raygen;
+	else if (func_name.starts_with("__anyhit__"))					return ProgramType::AnyHit;
+	else if (func_name.starts_with("__exception__"))				return ProgramType::Exception;
+	else if (func_name.starts_with("__closesthit__"))				return ProgramType::ClosestHit;
+	else if (func_name.starts_with("__intersection__"))				return ProgramType::Intersection;
+	else if (func_name.starts_with("__direct_callable__"))			return ProgramType::DirectCallable;
+	else if (func_name.starts_with("__builtin_intersection__"))		return ProgramType::BuiltinIntersection;
+	else if (func_name.starts_with("__continuation_callable__"))	return ProgramType::ContinuationCallable;
 	else															return ProgramType::Unknow;
 }
 
@@ -50,38 +50,38 @@ static ProgramType queryProgramType(const std::string & funcName)
 ********************************    ModuleImpl    ********************************
 *********************************************************************************/
 
-ModuleImpl::ModuleImpl(std::shared_ptr<DeviceContext> deviceContext, OptixModule hModule) : m_deviceContext(deviceContext), m_hModule(hModule)
+ModuleImpl::ModuleImpl(std::shared_ptr<DeviceContext> device_ctx, OptixModule module) : device_ctx_(device_ctx), module_(module)
 {
 
 }
 
 
-ProgramEntry ModuleImpl::entry(const std::string & funcName)
+ProgramEntry ModuleImpl::entry(const std::string & func_name)
 {
-	auto progType = queryProgramType(funcName);
+	auto prog_type = queryProgramType(func_name);
 
-	if (funcName.empty())
+	if (func_name.empty())
 	{
 		NS_ERROR_LOG("Empty function name!");
 
 		return ProgramEntry(nullptr, "");
 	}
-	else if ((progType == ProgramType::Unknow) || (progType == ProgramType::BuiltinIntersection))
+	else if ((prog_type == ProgramType::Unknow) || (prog_type == ProgramType::BuiltinIntersection))
 	{
-		NS_ERROR_LOG("Invalid function name: %s", funcName.c_str());
+		NS_ERROR_LOG("Invalid function name: %s", func_name.c_str());
 
 		return ProgramEntry(nullptr, "");
 	}
 
-	return ProgramEntry(this->shared_from_this(), funcName);
+	return ProgramEntry(this->shared_from_this(), func_name);
 }
 
 
 ModuleImpl::~ModuleImpl()
 {
-	if (m_hModule != nullptr)
+	if (module_ != nullptr)
 	{
-		OptixResult err = optixModuleDestroy(m_hModule);
+		OptixResult err = optixModuleDestroy(module_);
 
 		NS_ERROR_LOG_IF(err != OPTIX_SUCCESS, "%s.", optixGetErrorString(err));
 	}
@@ -91,10 +91,10 @@ ModuleImpl::~ModuleImpl()
 *******************************    ProgramImpl    ********************************
 *********************************************************************************/
 
-ProgramImpl::ProgramImpl(std::shared_ptr<DeviceContext> context, OptixProgramGroup hProgramGroup, ProgramType type)
-	: m_deviceContext(context), m_hProgramGroup(hProgramGroup), m_progType(type)
+ProgramImpl::ProgramImpl(std::shared_ptr<DeviceContext> context, OptixProgramGroup program_group, ProgramType type)
+	: device_ctx_(context), program_group_(program_group), prog_type_(type)
 {
-	OptixResult err = optixSbtRecordPackHeader(m_hProgramGroup, m_header.storage);
+	OptixResult err = optixSbtRecordPackHeader(program_group_, header_.storage);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -114,9 +114,9 @@ std::shared_ptr<Program> Program::raygen(const ProgramEntry & entry)
 		return nullptr;
 	}
 
-	auto moduleImpl = std::dynamic_pointer_cast<ModuleImpl>(entry.module);
+	auto module_impl = std::dynamic_pointer_cast<ModuleImpl>(entry.module);
 
-	if (!moduleImpl)
+	if (!module_impl)
 	{
 		NS_ERROR_LOG("Invalid module!");
 
@@ -124,16 +124,16 @@ std::shared_ptr<Program> Program::raygen(const ProgramEntry & entry)
 	}
 
 	OptixProgramGroupOptions options = {};
-	OptixProgramGroup hProgramGroup = nullptr;
-	auto context = moduleImpl->deviceContext();
+	OptixProgramGroup program_group = nullptr;
+	auto context = module_impl->device_context();
 
 	OptixProgramGroupDesc desc = {};
-	desc.raygen.module = moduleImpl->handle();
+	desc.raygen.module = module_impl->handle();
 	desc.raygen.entryFunctionName = entry.name.c_str();
 	desc.flags = OPTIX_PROGRAM_GROUP_FLAGS_NONE;
 	desc.kind = OPTIX_PROGRAM_GROUP_KIND_RAYGEN;
 
-	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &hProgramGroup);
+	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &program_group);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -142,7 +142,7 @@ std::shared_ptr<Program> Program::raygen(const ProgramEntry & entry)
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, hProgramGroup, Raygen);
+	return std::make_shared<ProgramImpl>(context, program_group, Raygen);
 }
 
 
@@ -155,9 +155,9 @@ std::shared_ptr<Program> Program::miss(const ProgramEntry & ms)
 		return nullptr;
 	}
 
-	auto moduleImpl = std::dynamic_pointer_cast<ModuleImpl>(ms.module);
+	auto module_impl = std::dynamic_pointer_cast<ModuleImpl>(ms.module);
 
-	if (!moduleImpl)
+	if (!module_impl)
 	{
 		NS_ERROR_LOG("Invalid module!");
 
@@ -165,16 +165,16 @@ std::shared_ptr<Program> Program::miss(const ProgramEntry & ms)
 	}
 
 	OptixProgramGroupOptions options = {};
-	OptixProgramGroup hProgramGroup = nullptr;
-	auto context = moduleImpl->deviceContext();
+	OptixProgramGroup program_group = nullptr;
+	auto context = module_impl->device_context();
 
 	OptixProgramGroupDesc desc = {};
-	desc.miss.module = moduleImpl->handle();
+	desc.miss.module = module_impl->handle();
 	desc.miss.entryFunctionName = ms.name.c_str();
 	desc.flags = OPTIX_PROGRAM_GROUP_FLAGS_NONE;
 	desc.kind = OPTIX_PROGRAM_GROUP_KIND_MISS;
 
-	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &hProgramGroup);
+	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &program_group);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -183,7 +183,7 @@ std::shared_ptr<Program> Program::miss(const ProgramEntry & ms)
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, hProgramGroup, Miss);
+	return std::make_shared<ProgramImpl>(context, program_group, Miss);
 }
 
 
@@ -196,9 +196,9 @@ std::shared_ptr<Program> Program::exception(const ProgramEntry & ex)
 		return nullptr;
 	}
 
-	auto moduleImpl = std::dynamic_pointer_cast<ModuleImpl>(ex.module);
+	auto module_impl = std::dynamic_pointer_cast<ModuleImpl>(ex.module);
 
-	if (!moduleImpl)
+	if (!module_impl)
 	{
 		NS_ERROR_LOG("Invalid module!");
 
@@ -206,16 +206,16 @@ std::shared_ptr<Program> Program::exception(const ProgramEntry & ex)
 	}
 
 	OptixProgramGroupOptions options = {};
-	OptixProgramGroup hProgramGroup = nullptr;
-	auto context = moduleImpl->deviceContext();
+	OptixProgramGroup program_group = nullptr;
+	auto context = module_impl->device_context();
 
 	OptixProgramGroupDesc desc = {};
-	desc.exception.module = moduleImpl->handle();
+	desc.exception.module = module_impl->handle();
 	desc.exception.entryFunctionName = ex.name.c_str();
 	desc.kind = OPTIX_PROGRAM_GROUP_KIND_EXCEPTION;
 	desc.flags = OPTIX_PROGRAM_GROUP_FLAGS_NONE;
 
-	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &hProgramGroup);
+	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &program_group);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -224,7 +224,7 @@ std::shared_ptr<Program> Program::exception(const ProgramEntry & ex)
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, hProgramGroup, Exception);
+	return std::make_shared<ProgramImpl>(context, program_group, Exception);
 }
 
 
@@ -255,7 +255,7 @@ std::shared_ptr<Program> Program::callables(const ProgramEntry & dc, const Progr
 	{
 		if (auto m = std::dynamic_pointer_cast<ModuleImpl>(e.module))
 		{
-			context = m->deviceContext();
+			context = m->device_context();
 
 			break;
 		}
@@ -268,7 +268,7 @@ std::shared_ptr<Program> Program::callables(const ProgramEntry & dc, const Progr
 		return nullptr;
 	}
 
-	OptixProgramGroup hProgramGroup = nullptr;
+	OptixProgramGroup program_group = nullptr;
 	OptixProgramGroupOptions options = {};
 
 	OptixProgramGroupDesc desc = {};
@@ -286,7 +286,7 @@ std::shared_ptr<Program> Program::callables(const ProgramEntry & dc, const Progr
 		desc.callables.entryFunctionNameCC		= cc.name.c_str();
 	}
 
-	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &hProgramGroup);
+	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &program_group);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -295,7 +295,7 @@ std::shared_ptr<Program> Program::callables(const ProgramEntry & dc, const Progr
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, hProgramGroup, CallableGroup);
+	return std::make_shared<ProgramImpl>(context, program_group, CallableGroup);
 }
 
 
@@ -333,7 +333,7 @@ std::shared_ptr<Program> Program::hitgroup(const ProgramEntry & is, const Progra
 	{
 		if (auto m = std::dynamic_pointer_cast<ModuleImpl>(e.module))
 		{
-			context = m->deviceContext();
+			context = m->device_context();
 
 			break;
 		}
@@ -346,7 +346,7 @@ std::shared_ptr<Program> Program::hitgroup(const ProgramEntry & is, const Progra
 		return nullptr;
 	}
 
-	OptixProgramGroup hProgramGroup = nullptr;
+	OptixProgramGroup program_group = nullptr;
 	OptixProgramGroupOptions options = {};
 
 	OptixProgramGroupDesc desc = {};
@@ -369,7 +369,7 @@ std::shared_ptr<Program> Program::hitgroup(const ProgramEntry & is, const Progra
 		desc.hitgroup.entryFunctionNameCH	= ch.name.c_str();
 	}
 
-	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &hProgramGroup);
+	OptixResult err = optixProgramGroupCreate(context->handle(), &desc, 1, &options, nullptr, nullptr, &program_group);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -378,15 +378,15 @@ std::shared_ptr<Program> Program::hitgroup(const ProgramEntry & is, const Progra
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, hProgramGroup, HitGroup);
+	return std::make_shared<ProgramImpl>(context, program_group, HitGroup);
 }
 
 
 ProgramImpl::~ProgramImpl()
 {
-	if (m_hProgramGroup != nullptr)
+	if (program_group_ != nullptr)
 	{
-		OptixResult err = optixProgramGroupDestroy(m_hProgramGroup);
+		OptixResult err = optixProgramGroupDestroy(program_group_);
 
 		NS_ERROR_LOG_IF(err != OPTIX_SUCCESS, "%s.", optixGetErrorString(err));
 	}
@@ -397,13 +397,13 @@ ProgramImpl::~ProgramImpl()
 *********************************************************************************/
 
 Pipeline::Pipeline(SharedContext context, ns::Span<const std::shared_ptr<Program>> programs,
-				   const OptixPipelineCompileOptions & pipelineCompileOptions,
-				   const OptixPipelineLinkOptions & pipelineLinkOptions)
-	: m_context(context), m_hPipeline(nullptr)
+				   const OptixPipelineCompileOptions & pipeline_compile_options,
+				   const OptixPipelineLinkOptions & pipeline_link_options)
+	: context_(context), pipeline_(nullptr)
 {
-	std::vector<OptixProgramGroup> programGroups(programs.size());
+	std::vector<OptixProgramGroup> program_groups(programs.size());
 
-	for (size_t i = 0; i < programGroups.size(); i++)
+	for (size_t i = 0; i < program_groups.size(); i++)
 	{
 		auto progImpl = std::dynamic_pointer_cast<ProgramImpl>(programs[i]);
 
@@ -415,11 +415,11 @@ Pipeline::Pipeline(SharedContext context, ns::Span<const std::shared_ptr<Program
 		}
 		else
 		{
-			programGroups[i] = progImpl->handle();
+			program_groups[i] = progImpl->handle();
 		}
 	}
 
-	OptixResult err = optixPipelineCreate(context->handle(), &pipelineCompileOptions, &pipelineLinkOptions, programGroups.data(), (int)programs.size(), nullptr, nullptr, &m_hPipeline);
+	OptixResult err = optixPipelineCreate(context->handle(), &pipeline_compile_options, &pipeline_link_options, program_groups.data(), (int)programs.size(), nullptr, nullptr, &pipeline_);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -430,9 +430,9 @@ Pipeline::Pipeline(SharedContext context, ns::Span<const std::shared_ptr<Program
 }
 
 
-void Pipeline::doLaunch(ns::Stream & stream, const void * pipelineParams, size_t pipelineParamsSize, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height, unsigned int depth)
+void Pipeline::do_launch(ns::Stream & stream, const void * pipeline_params, size_t pipeline_params_size, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height, unsigned int depth)
 {
-	OptixResult err = optixLaunch(m_hPipeline, stream.handle(), CUdeviceptr(pipelineParams), pipelineParamsSize, &sbt, width, height, depth);
+	OptixResult err = optixLaunch(pipeline_, stream.handle(), CUdeviceptr(pipeline_params), pipeline_params_size, &sbt, width, height, depth);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -445,9 +445,9 @@ void Pipeline::doLaunch(ns::Stream & stream, const void * pipelineParams, size_t
 
 Pipeline::~Pipeline()
 {
-	if (m_hPipeline != nullptr)
+	if (pipeline_ != nullptr)
 	{
-		OptixResult err = optixPipelineDestroy(m_hPipeline);
+		OptixResult err = optixPipelineDestroy(pipeline_);
 
 		NS_ERROR_LOG_IF(err != OPTIX_SUCCESS, "%s.", optixGetErrorString(err));
 	}

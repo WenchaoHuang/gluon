@@ -66,27 +66,27 @@ namespace PHOTON_NAMESPACE
 		virtual void release() = 0;
 
 		//!	@brief		Return model kind used by the denoiser.
-		virtual ModelKind modelKind() const = 0;
+		virtual ModelKind model_kind() const = 0;
 
 		//!	@brief		Return maximum input width of the image.
-		virtual unsigned int maxInputWidth() const = 0;
+		virtual unsigned int max_input_width() const = 0;
 
 		//!	@brief		Return maximum input height of the image.
-		virtual unsigned int maxInputHeight() const = 0;
+		virtual unsigned int max_input_height() const = 0;
 
 		//!	@brief		Retrieve the device context associated with.
-		virtual std::shared_ptr<class DeviceContext> deviceContext() = 0;
+		virtual std::shared_ptr<class DeviceContext> device_context() = 0;
 
 	public:
 
 		/**
 		 *	@brief		Pre-allocates GPU memory resources for denoising tasks.
-		 *	@param[in]	pAlloc - Custom memory allocator.
-		 *	@param[in]	modeKind - Model kind used by the desnoiser.
-		 *	@param[in]	maxInputWidth - Maximum width of the input image in pixels.
-		 *	@param[in]	maxInputHeight - Maximum height of the input image in pixels.
+		 *	@param[in]	alloc - Custom memory allocator.
+		 *	@param[in]	model_kind - Model kind used by the desnoiser.
+		 *	@param[in]	max_input_width - Maximum width of the input image in pixels.
+		 *	@param[in]	max_input_height - Maximum height of the input image in pixels.
 		 */
-		virtual void preallocate(ns::AllocPtr pAlloc, ModelKind modeKind, unsigned int maxInputWidth, unsigned int maxInputHeight) = 0;
+		virtual void preallocate(ns::AllocPtr allocator, ModelKind model_kind, unsigned int max_input_width, unsigned int max_input_height) = 0;
 
 
 		/**
@@ -96,18 +96,18 @@ namespace PHOTON_NAMESPACE
 		 *	@param[in]	input - Current noisy input image.
 		 *	@param[in]	albedo - Current albedo buffer.
 		 *	@param[in]	normal - Current normal buffer.
-		 *	@param[in]	previousOutput - [optional] Previous frame's denoised result. 
+		 *	@param[in]	prev_output - [optional] Previous frame's denoised result. 
 		 *	@param[in]	flow - [optional] 2D motion vectors (XY32F). In the first frame, `flowImg` must be set to zero (no motion).
-		 *	@param[in]	flowTrustworthiness - [optional] Motion vector confidence map (F32), Range 0..1 (low->high trustworthiness). Ignored if data pointer in the image is zero.
-		 *	@param[in]	blendFactor - Field specifies an interpolation weight [0.0-1.0] between the noisy input image.
+		 *	@param[in]	flow_trustworthiness - [optional] Motion vector confidence map (F32), Range 0..1 (low->high trustworthiness). Ignored if data pointer in the image is zero.
+		 *	@param[in]	blend_factor - Field specifies an interpolation weight [0.0-1.0] between the noisy input image.
 		 */
 		virtual void launch(ns::Stream & stream, dev::Ptr2<Color4f> output, dev::Ptr2<const Color4f> input, dev::Ptr2<const Color4f> albedo, dev::Ptr2<const Color4f> normal,
-							dev::Ptr2<const Color4f> previousOutput, dev::Ptr2<const ns::float2> flow, dev::Ptr2<const float> flowTrustworthiness, float blendFactor) = 0;
+							dev::Ptr2<const Color4f> prev_output, dev::Ptr2<const ns::float2> flow, dev::Ptr2<const float> flow_trustworthiness, float blend_factor) = 0;
 
 
 		/**
 		 *	@brief		Advance to next temporal frame.
 		 */
-		virtual void nextFrame() = 0;
+		virtual void next_frame() = 0;
 	};
 }

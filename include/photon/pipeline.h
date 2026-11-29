@@ -59,10 +59,10 @@ namespace PHOTON_NAMESPACE
 		 *	@brief		Get a lightweight entry reference by function name.
 		 *	@note		Does not create any OptiX resources. The returned ProgramEntry should
 		 *				be passed to Program factory methods (raygen, miss, hitgroup, etc.).
-		 *	@param[in]	funcName - The PTX function entry name (e.g. "__raygen__", "__closesthit__xxx").
+		 *	@param[in]	func_name - The PTX function entry name (e.g. "__raygen__", "__closesthit__xxx").
 		 *	@return		A valid ProgramEntry on success, or an invalid (empty) ProgramEntry on failure.
 		 */
-		virtual ProgramEntry entry(const std::string & funcName) = 0;
+		virtual ProgramEntry entry(const std::string & func_name) = 0;
 	};
 
 	/*****************************************************************************
@@ -118,19 +118,19 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//!	@brief	Default constructor creates an invalid pipeline.
-		Pipeline() : m_context(nullptr), m_hPipeline(nullptr) {}
+		Pipeline() : context_(nullptr), pipeline_(nullptr) {}
 
 		//!	@brief	
 		PHOTON_API explicit Pipeline(SharedContext context,
 									 ns::Span<const std::shared_ptr<Program>> programs,
-									 const OptixPipelineCompileOptions & pipelineCompileOptions = OptixPipelineCompileOptions{},
-									 const OptixPipelineLinkOptions & pipelineLinkOptions = OptixPipelineLinkOptions{});
+									 const OptixPipelineCompileOptions & pipeline_compile_options = OptixPipelineCompileOptions{},
+									 const OptixPipelineLinkOptions & pipeline_link_options = OptixPipelineLinkOptions{});
 
 		//!	@brief	Move constructor.
-		Pipeline(Pipeline && rhs) noexcept : m_context(std::exchange(rhs.m_context, nullptr)), m_hPipeline(std::exchange(rhs.m_hPipeline, nullptr)) {}
+		Pipeline(Pipeline && rhs) noexcept : context_(std::exchange(rhs.context_, nullptr)), pipeline_(std::exchange(rhs.pipeline_, nullptr)) {}
 
 		//!	@brief	Move assignment operator.
-		void operator=(Pipeline && rhs) noexcept { m_context = std::exchange(rhs.m_context, nullptr);	m_hPipeline = std::exchange(rhs.m_hPipeline, nullptr); }
+		void operator=(Pipeline && rhs) noexcept { context_ = std::exchange(rhs.context_, nullptr);	pipeline_ = std::exchange(rhs.pipeline_, nullptr); }
 
 		//!	@brief	Destructor.
 		PHOTON_API ~Pipeline();
@@ -140,7 +140,7 @@ namespace PHOTON_NAMESPACE
 		/**
 		 *	@brief		Check if the pipeline is valid (i.e., successfully created).
 		 */
-		bool isValid() const { return m_hPipeline != nullptr; }
+		bool is_valid() const { return pipeline_ != nullptr; }
 
 
 		/**
@@ -148,14 +148,14 @@ namespace PHOTON_NAMESPACE
 		 *	@returns	`true` if the pipeline is valid (i.e., has a non-null handle), `false` otherwise.
 		 *	@note		Allows usage like: `if (pipeline) { ... }`
 		 */
-		operator bool() const { return m_hPipeline != nullptr; }
+		operator bool() const { return pipeline_ != nullptr; }
 
 
 		/**
 		 *	@brief		Launch the pipeline with the given parameters.
 		 *	@tparam		Type - Type of the pipeline parameter structure.
 		 *	@param[in]	stream - CUDA stream to enqueue the launch on.
-		 *	@param[in]	pipelineParams - Pointer to the pipeline parameter structure.
+		 *	@param[in]	pipeline_params - Pointer to the pipeline parameter structure.
 		 *	@param[in]	sbt - Shader Binding Table that defines program associations (raygen, miss, hit, callable, etc.).
 		 *	@param[in]	width - Launch width in threads.
 		 *	@param[in]	height - Launch height in threads (default = 1).
@@ -165,9 +165,9 @@ namespace PHOTON_NAMESPACE
 		 *	@note		Multiple launches may be issued in parallel from multiple threads as long as they target different CUDA streams.
 		 *	@warning	The stream and pipeline must belong to the same device context.
 		 */
-		template<typename Type> ns::Stream & launch(ns::Stream & stream, dev::Span<const Type> pipelineParams, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height = 1, unsigned int depth = 1)
+		template<typename Type> ns::Stream & launch(ns::Stream & stream, dev::Span<const Type> pipeline_params, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height = 1, unsigned int depth = 1)
 		{
-			this->doLaunch(stream, pipelineParams.data(), sizeof(Type), sbt, width, height, depth);
+			this->do_launch(stream, pipeline_params.data(), sizeof(Type), sbt, width, height, depth);
 
 			return stream;
 		}
@@ -178,11 +178,11 @@ namespace PHOTON_NAMESPACE
 		 *	@brief		Internal implementation of pipeline launch.
 		 *	@note		This is the low-level entry point that forwards the call to the OptiX API with untyped pipeline parameters.
 		 */
-		PHOTON_API void doLaunch(ns::Stream & stream, const void * pipelineParams, size_t pipelineParamsSize, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height, unsigned int depth);
+		PHOTON_API void do_launch(ns::Stream & stream, const void * pipeline_params, size_t pipeline_params_size, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height, unsigned int depth);
 
 	private:
 
-		SharedContext		m_context;
-		OptixPipeline		m_hPipeline;
+		SharedContext		context_;
+		OptixPipeline		pipeline_;
 	};
 }

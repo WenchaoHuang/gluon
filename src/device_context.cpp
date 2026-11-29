@@ -41,7 +41,7 @@ PHOTON_USING_NAMESPACE
 *********************************    optixLog    *********************************
 *********************************************************************************/
 
-static void optixLog(unsigned int level, const char * tag, const char * msg, [[maybe_unused]] void * userData)
+static void optixLog(unsigned int level, const char * tag, const char * msg, [[maybe_unused]] void * user_data)
 {
 	switch (level)
 	{
@@ -57,7 +57,7 @@ static void optixLog(unsigned int level, const char * tag, const char * msg, [[m
 ******************************    DeviceContext    *******************************
 *********************************************************************************/
 
-DeviceContext::DeviceContext(ns::Device * device, int logLevel, [[maybe_unused]] bool validationMode) : m_device(device), m_hContext(nullptr), m_devProp({})
+DeviceContext::DeviceContext(ns::Device * device, int log_level, [[maybe_unused]] bool validation_mode) : device_(device), context_(nullptr), dev_prop_({})
 {
 	OptixResult err = optixInit();
 
@@ -65,41 +65,41 @@ DeviceContext::DeviceContext(ns::Device * device, int logLevel, [[maybe_unused]]
 	{
 		device->init();
 
-		OptixDeviceContextOptions						deviceContextOptions = {};
+		OptixDeviceContextOptions					device_ctx_options = {};
 	#if OPTIX_VERSION >= 70200
-		deviceContextOptions.validationMode				= validationMode ? OPTIX_DEVICE_CONTEXT_VALIDATION_MODE_ALL : OPTIX_DEVICE_CONTEXT_VALIDATION_MODE_OFF;
+		device_ctx_options.validationMode			= validation_mode ? OPTIX_DEVICE_CONTEXT_VALIDATION_MODE_ALL : OPTIX_DEVICE_CONTEXT_VALIDATION_MODE_OFF;
 	#endif
-		deviceContextOptions.logCallbackLevel			= NS_MIN(NS_MAX(0, logLevel), 4);	//!	0 -> Disable, 1 -> Fatal, 2 -> Error, 3 -> Warning, 4 -> Info.
-		deviceContextOptions.logCallbackFunction		= optixLog;
-		deviceContextOptions.logCallbackData			= device;
+		device_ctx_options.logCallbackLevel			= NS_MIN(NS_MAX(0, log_level), 4);	//!	0 -> Disable, 1 -> Fatal, 2 -> Error, 3 -> Warning, 4 -> Info.
+		device_ctx_options.logCallbackFunction		= optixLog;
+		device_ctx_options.logCallbackData			= device;
 
-		err = optixDeviceContextCreate(nullptr, &deviceContextOptions, &m_hContext);
+		err = optixDeviceContextCreate(nullptr, &device_ctx_options, &context_);
 
 		if (err == OPTIX_SUCCESS)
 		{
 		#if (OPTIX_VERSION >= 70000)
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_RTCORE_VERSION, &m_devProp.version, sizeof(DeviceProp::version));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_SBT_OFFSET, &m_devProp.maxSbtOffset, sizeof(DeviceProp::maxSbtOffset));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_TRACE_DEPTH, &m_devProp.maxTraceDepth, sizeof(DeviceProp::maxTraceDepth));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_INSTANCE_ID, &m_devProp.maxInstanceID, sizeof(DeviceProp::maxInstanceID));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_INSTANCES_PER_IAS, &m_devProp.maxInstancesPerIAS, sizeof(DeviceProp::maxInstancesPerIAS));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_PRIMITIVES_PER_GAS, &m_devProp.maxPrimitivesPerGAS, sizeof(DeviceProp::maxPrimitivesPerGAS));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_SBT_RECORDS_PER_GAS, &m_devProp.maxSbtRecordsPerGAS, sizeof(DeviceProp::maxSbtRecordsPerGAS));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_TRAVERSABLE_GRAPH_DEPTH, &m_devProp.maxTraversableGraphDepth, sizeof(DeviceProp::maxTraversableGraphDepth));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_NUM_BITS_INSTANCE_VISIBILITY_MASK, &m_devProp.numBitsInstanceVisiblityMask, sizeof(DeviceProp::numBitsInstanceVisiblityMask));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_RTCORE_VERSION, &dev_prop_.version, sizeof(DeviceProp::version));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_SBT_OFFSET, &dev_prop_.maxSbtOffset, sizeof(DeviceProp::maxSbtOffset));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_TRACE_DEPTH, &dev_prop_.maxTraceDepth, sizeof(DeviceProp::maxTraceDepth));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_INSTANCE_ID, &dev_prop_.maxInstanceID, sizeof(DeviceProp::maxInstanceID));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_INSTANCES_PER_IAS, &dev_prop_.maxInstancesPerIAS, sizeof(DeviceProp::maxInstancesPerIAS));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_PRIMITIVES_PER_GAS, &dev_prop_.maxPrimitivesPerGAS, sizeof(DeviceProp::maxPrimitivesPerGAS));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_SBT_RECORDS_PER_GAS, &dev_prop_.maxSbtRecordsPerGAS, sizeof(DeviceProp::maxSbtRecordsPerGAS));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_TRAVERSABLE_GRAPH_DEPTH, &dev_prop_.maxTraversableGraphDepth, sizeof(DeviceProp::maxTraversableGraphDepth));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_NUM_BITS_INSTANCE_VISIBILITY_MASK, &dev_prop_.numBitsInstanceVisiblityMask, sizeof(DeviceProp::numBitsInstanceVisiblityMask));
 		#endif
 		#if (OPTIX_VERSION >= 80100)
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_SHADER_EXECUTION_REORDERING, &m_devProp.shaderExecutionReordering, sizeof(DeviceProp::shaderExecutionReordering));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_SHADER_EXECUTION_REORDERING, &dev_prop_.shaderExecutionReordering, sizeof(DeviceProp::shaderExecutionReordering));
 		#endif
 		#if (OPTIX_VERSION >= 90000)
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_CLUSTER_ACCEL, &m_devProp.clusterAccel, sizeof(DeviceProp::clusterAccel));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_COOP_VEC, &m_devProp.cooperativeVector, sizeof(DeviceProp::cooperativeVector));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_CLUSTER_VERTICES, &m_devProp.maxClusterVertices, sizeof(DeviceProp::maxClusterVertices));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_CLUSTER_TRIANGLES, &m_devProp.maxClusterTriangles, sizeof(DeviceProp::maxClusterTriangles));
-			optixDeviceContextGetProperty(m_hContext, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_STRUCTURED_GRID_RESOLUTION, &m_devProp.maxStructuredGridResolution, sizeof(DeviceProp::maxStructuredGridResolution));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_CLUSTER_ACCEL, &dev_prop_.clusterAccel, sizeof(DeviceProp::clusterAccel));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_COOP_VEC, &dev_prop_.cooperativeVector, sizeof(DeviceProp::cooperativeVector));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_CLUSTER_VERTICES, &dev_prop_.maxClusterVertices, sizeof(DeviceProp::maxClusterVertices));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_CLUSTER_TRIANGLES, &dev_prop_.maxClusterTriangles, sizeof(DeviceProp::maxClusterTriangles));
+			optixDeviceContextGetProperty(context_, OPTIX_DEVICE_PROPERTY_LIMIT_MAX_STRUCTURED_GRID_RESOLUTION, &dev_prop_.maxStructuredGridResolution, sizeof(DeviceProp::maxStructuredGridResolution));
 		#endif
 
-			NS_INFO_LOG("Creating Optix context on device(%d) successfully, RT-Core version: %d.", device->id(), m_devProp.version);
+			NS_INFO_LOG("Creating Optix context on device(%d) successfully, RT-Core version: %d.", device->id(), dev_prop_.version);
 
 			return;
 		}
@@ -111,21 +111,21 @@ DeviceContext::DeviceContext(ns::Device * device, int logLevel, [[maybe_unused]]
 }
 
 
-std::shared_ptr<Module> DeviceContext::createModule(const unsigned char * ptxStr, size_t ptxSize,
-													const OptixPipelineCompileOptions & pipelineCompileOptions,
-													const OptixModuleCompileOptions & moduleCompileOptions)
+std::shared_ptr<Module> DeviceContext::create_module(const unsigned char * ptx_str, size_t ptx_size,
+													 const OptixPipelineCompileOptions & pipeline_compile_options,
+													 const OptixModuleCompileOptions & module_compile_options)
 {
-	OptixModule hModule = nullptr;
+	OptixModule module = nullptr;
 
 #if OPTIX_VERSION >= 70700
-	OptixResult err = optixModuleCreate(m_hContext, &moduleCompileOptions, &pipelineCompileOptions, (const char*)ptxStr, ptxSize, nullptr, nullptr, &hModule);
+	OptixResult err = optixModuleCreate(context_, &module_compile_options, &pipeline_compile_options, (const char*)ptx_str, ptx_size, nullptr, nullptr, &module);
 #else
-	OptixResult err = optixModuleCreateFromPTX(m_hContext, &moduleCompileOptions, &pipelineCompileOptions, (const char*)ptxStr, ptxSize, nullptr, nullptr, &hModule);
+	OptixResult result = optixModuleCreateFromPTX(context_, &module_compile_options, &pipeline_compile_options, (const char*)ptx_str, ptx_size, nullptr, nullptr, &module);
 #endif
 
 	if (err == OPTIX_SUCCESS)
 	{
-		return std::make_shared<ModuleImpl>(this->shared_from_this(), hModule);
+		return std::make_shared<ModuleImpl>(this->shared_from_this(), module);
 	}
 
 	NS_ERROR_LOG("%s.", optixGetErrorString(err));
@@ -134,13 +134,13 @@ std::shared_ptr<Module> DeviceContext::createModule(const unsigned char * ptxStr
 }
 
 
-ProgramEntry DeviceContext::getBuiltinISEntry(OptixBuiltinISOptions builtinISOptions, const OptixPipelineCompileOptions & pipelineCompileOptions)
+ProgramEntry DeviceContext::get_builtin_IS_entry(OptixBuiltinISOptions builtin_options, const OptixPipelineCompileOptions & pipeline_compile_options)
 {
-	OptixModule hBuiltinModule = nullptr;
+	OptixModule builtin_module = nullptr;
 
-	OptixModuleCompileOptions moduleCompileOptions = {};
+	OptixModuleCompileOptions module_compile_options = {};
 
-	OptixResult err = optixBuiltinISModuleGet(m_hContext, &moduleCompileOptions, &pipelineCompileOptions, &builtinISOptions, &hBuiltinModule);
+	OptixResult err = optixBuiltinISModuleGet(context_, &module_compile_options, &pipeline_compile_options, &builtin_options, &builtin_module);
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -150,43 +150,43 @@ ProgramEntry DeviceContext::getBuiltinISEntry(OptixBuiltinISOptions builtinISOpt
 	}
 
 	// Wrap the builtin module in a ModuleImpl for lifetime management
-	auto module = std::make_shared<ModuleImpl>(this->shared_from_this(), hBuiltinModule);
+	auto module = std::make_shared<ModuleImpl>(this->shared_from_this(), builtin_module);
 
 	return ProgramEntry(module, "__builtin_intersection__");
 }
 
 
-std::unique_ptr<InstAccelStruct> DeviceContext::createInstAccelStruct()
+std::unique_ptr<InstAccelStruct> DeviceContext::create_inst_accel_struct()
 {
 	return std::make_unique<InstAccelStruct>(this->shared_from_this());
 }
 
 
-std::unique_ptr<AccelStructAabb> DeviceContext::createAccelStructAabb()
+std::unique_ptr<AccelStructAabb> DeviceContext::create_accel_struct_aabb()
 {
 	return std::make_unique<AccelStructAabb>(this->shared_from_this());
 }
 
 
-std::unique_ptr<AccelStructCurve> DeviceContext::createAccelStructCurve()
+std::unique_ptr<AccelStructCurve> DeviceContext::create_accel_struct_curve()
 {
 	return std::make_unique<AccelStructCurve>(this->shared_from_this());
 }
 
 
-std::unique_ptr<AccelStructSphere> DeviceContext::createAccelStructSphere()
+std::unique_ptr<AccelStructSphere> DeviceContext::create_accel_struct_sphere()
 {
 	return std::make_unique<AccelStructSphere>(this->shared_from_this());
 }
 
 
-std::unique_ptr<AccelStructTriangle> DeviceContext::createAccelStructTriangle()
+std::unique_ptr<AccelStructTriangle> DeviceContext::create_accel_struct_triangle()
 {
 	return std::make_unique<AccelStructTriangle>(this->shared_from_this());
 }
 
 
-std::unique_ptr<Denoiser> DeviceContext::createDenoiser()
+std::unique_ptr<Denoiser> DeviceContext::create_denoiser()
 {
 	return std::make_unique<DenoiserImpl>(this->shared_from_this());
 }
@@ -194,9 +194,9 @@ std::unique_ptr<Denoiser> DeviceContext::createDenoiser()
 
 DeviceContext::~DeviceContext()
 {
-	if (m_hContext != nullptr)
+	if (context_ != nullptr)
 	{
-		OptixResult err = optixDeviceContextDestroy(m_hContext);
+		OptixResult err = optixDeviceContextDestroy(context_);
 
 		NS_ERROR_LOG_IF(err != OPTIX_SUCCESS, "%s.", optixGetErrorString(err));
 	}

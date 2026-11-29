@@ -27,7 +27,7 @@
 #include <optix_device.h>
 #include "launch_params.h"
 
-__RT_CONSTANT__ LaunchParams launchParams;
+__RT_CONSTANT__ LaunchParams launch_params;
 
 /*********************************************************************************
 *********************************    kernels    **********************************
@@ -35,10 +35,10 @@ __RT_CONSTANT__ LaunchParams launchParams;
 
 __RT_KERNEL__ void __raygen__()
 {
-	auto vIdx = optixGetLaunchIndex().x;
-	auto p0 = launchParams.vertices[vIdx];
+	auto v0 = optixGetLaunchIndex().x;
+	auto p0 = launch_params.vertices[v0];
 
-	optixTrace(launchParams.traversable,
+	optixTrace(launch_params.traversable,
 				float3{ p0.x, p0.y, p0.z },
 				float3{ 1.0f, 0.0f, 0.0f },
 				0.0f,
@@ -55,19 +55,19 @@ __RT_KERNEL__ void __raygen__()
 __RT_KERNEL__ void __intersection__()
 {
 	auto p0 = optixGetWorldRayOrigin();
-	auto vIdx0 = optixGetLaunchIndex().x;
-	auto vIdx1 = optixGetPrimitiveIndex();
+	auto v0 = optixGetLaunchIndex().x;
+	auto v1 = optixGetPrimitiveIndex();
 
-	if (vIdx1 <= vIdx0)
+	if (v1 <= v0)
 		return;
 
-	auto p1 = launchParams.vertices[vIdx1];
+	auto p1 = launch_params.vertices[v1];
 	float3 d = { p1.x - p0.x, p1.y - p0.y, p1.z - p0.z };
 	float len = sqrtf((d.x * d.x) + (d.y * d.y) + (d.z * d.z));
 
-	if (len < launchParams.radius)
+	if (len < launch_params.radius)
 	{
-		atomicAdd(launchParams.count.data(), 1);
+		atomicAdd(launch_params.count.data(), 1);
 	}
 }
 

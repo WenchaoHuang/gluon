@@ -37,40 +37,40 @@ namespace PHOTON_NAMESPACE
 
 	public:
 
-		DenoiserImpl(std::shared_ptr<DeviceContext> deviceContext);
+		DenoiserImpl(std::shared_ptr<DeviceContext> device_context);
 
 		virtual ~DenoiserImpl();
 
 	public:
 
 		virtual void release() override;
-		virtual ModelKind modelKind() const override { return m_eModelKind; }
-		virtual unsigned int maxInputWidth() const override { return m_maxInputWidth; }
-		virtual unsigned int maxInputHeight() const override { return m_maxInputHeight; }
-		virtual std::shared_ptr<class DeviceContext> deviceContext() override { return m_deviceContext; }
-		virtual void nextFrame() override { m_internalGuideLayers[0].swap(m_internalGuideLayers[1]); }
-		virtual void preallocate(ns::AllocPtr pAlloc, ModelKind eModeKind, unsigned int maxInputWidth, unsigned int maxInputHeight) override;
+		virtual ModelKind model_kind() const override { return model_kind_; }
+		virtual unsigned int max_input_width() const override { return max_input_width_; }
+		virtual unsigned int max_input_height() const override { return max_input_height_; }
+		virtual std::shared_ptr<class DeviceContext> device_context() override { return device_ctx_; }
+		virtual void next_frame() override { internal_guide_layers_[0].swap(internal_guide_layers_[1]); }
+		virtual void preallocate(ns::AllocPtr allocator, ModelKind mode_kind, unsigned int max_input_width, unsigned int max_input_height) override;
 		virtual void launch(ns::Stream & stream, dev::Ptr2<Color4f> output, dev::Ptr2<const Color4f> input, dev::Ptr2<const Color4f> albedo, dev::Ptr2<const Color4f> normal,
-							dev::Ptr2<const Color4f> previousOutput, dev::Ptr2<const ns::float2> flow, dev::Ptr2<const float> flowTrustworthiness, float blendFactor) override;
+							dev::Ptr2<const Color4f> prev_output, dev::Ptr2<const ns::float2> flow, dev::Ptr2<const float> flow_trustworthiness, float blend_factor) override;
 
 	protected:
 
-		void internalSetup(ns::Stream & stream, unsigned int inputWidth, unsigned int inputHeight);
+		void internal_setup(ns::Stream & stream, unsigned int input_width, unsigned int input_height);
 
 	protected:
 
-		ModelKind									m_eModelKind;
-		unsigned int								m_inputWidth;
-		unsigned int								m_inputHeight;
-		unsigned int								m_maxInputWidth;
-		unsigned int								m_maxInputHeight;
-		unsigned int								m_currInternalGuideLayer;
-		OptixDenoiser								m_hDenoiser;
-		ns::Array<ns::byte>						m_stateCache;
-		ns::Array<ns::byte>						m_scratchCache;
-		ns::Array<ns::byte>						m_avgColorCache;
-		ns::Array<ns::byte>						m_intensityCache;
-		ns::Array2D<ns::byte>						m_internalGuideLayers[2];
-		const std::shared_ptr<DeviceContext>		m_deviceContext;
+		ModelKind									model_kind_;
+		unsigned int								input_width_;
+		unsigned int								input_height_;
+		unsigned int								max_input_width_;
+		unsigned int								max_input_height_;
+		unsigned int								curr_internal_guide_layer_;
+		OptixDenoiser								denoiser_;
+		ns::Array<ns::byte>							state_cache_;
+		ns::Array<ns::byte>							scratch_cache_;
+		ns::Array<ns::byte>							avg_color_cache_;
+		ns::Array<ns::byte>							intensity_cache_;
+		ns::Array2D<ns::byte>						internal_guide_layers_[2];
+		const std::shared_ptr<DeviceContext>		device_ctx_;
 	};
 }
