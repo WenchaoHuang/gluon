@@ -25,7 +25,7 @@
 #include <device_launch_parameters.h>
 #include <optix_device.h>
 #include "launch_params.h"
-#include <photon/macros.h>
+#include <gluon/macros.h>
 
 __RT_CONSTANT__ LaunchParams launch_params;
 

@@ -21,8 +21,8 @@
  */
 #pragma once
 
-#include "photon_export.h"
-#include "photon_version.h"
+#include "gluon_export.h"
+#include "gluon_version.h"
 #include <nucleus/macros.h>
 
 /*********************************************************************************
@@ -36,10 +36,10 @@
 ********************************    Namespace    *********************************
 *********************************************************************************/
 
-#ifndef PHOTON_NAMESPACE
-	#define PHOTON_NAMESPACE				pt
+#ifndef GLUON_NAMESPACE
+	#define GLUON_NAMESPACE					gluon
 #endif
 
-#define PHOTON_USING_NAMESPACE				using namespace PHOTON_NAMESPACE;
+#define GLUON_USING_NAMESPACE				using namespace GLUON_NAMESPACE;
 
-namespace PHOTON_NAMESPACE {}
+namespace GLUON_NAMESPACE {}

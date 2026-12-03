@@ -28,7 +28,7 @@
 	#error This file should be inclued in *.cu files only!
 #endif
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	/*****************************************************************************
 	*******************************    Payload    ********************************

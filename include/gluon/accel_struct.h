@@ -35,7 +35,7 @@
 	typedef OptixBuildInputAabbArray		OptixBuildInputCustomPrimitiveArray;
 #endif
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	/*****************************************************************************
 	*****************************    AccelStruct    ******************************
@@ -68,7 +68,7 @@ namespace PHOTON_NAMESPACE
 	public:
 
 		//	Construct with the device context that owns this structure.
-		PHOTON_API explicit AccelStruct(std::shared_ptr<class DeviceContext> device_ctx);
+		GLUON_API explicit AccelStruct(std::shared_ptr<class DeviceContext> device_ctx);
 
 	public:
 
@@ -127,16 +127,16 @@ namespace PHOTON_NAMESPACE
 	protected:
 
 		//	Internal build helper called by each concrete subclass build() method.
-		PHOTON_API void build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & build_inputs, BuildOptions build_options);
+		GLUON_API void build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & build_inputs, BuildOptions build_options);
 
 		//	Rebuilds the acceleration structure in-place using the last build inputs.
-		PHOTON_API void rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
+		GLUON_API void rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
 
 		/**
 		 *	@brief		Refits the acceleration structure without changing topology.
 		 *	@warning	Only the device pointers and/or their buffer content may be changed.
 		 */
-		PHOTON_API void refit(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
+		GLUON_API void refit(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
 
 		size_t											header_size_;
 		ns::Array<ns::byte>								tmp_buffer_;

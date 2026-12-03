@@ -21,9 +21,9 @@
  */
 #pragma once
 
-#include <photon/payload.cuh>
+#include <gluon/payload.cuh>
 
-using RayDirType = pt::Payload<float3, 0, 1, 2>;
+using RayDirType = gluon::Payload<float3, 0, 1, 2>;
 
 /*********************************************************************************
 *********************************    kernels    **********************************
@@ -32,18 +32,18 @@ using RayDirType = pt::Payload<float3, 0, 1, 2>;
 __RT_KERNEL__ void __raygen__()
 {
 	RayDirType rayDir;
-	pt::set_payload<0>(0);
-	pt::set_payload<long long, 0, 1>(0);
-	pt::set_payload(rayDir);
+	gluon::set_payload<0>(0);
+	gluon::set_payload<long long, 0, 1>(0);
+	gluon::set_payload(rayDir);
 }
 
 
 __RT_KERNEL__ void __miss__()
 {
-	pt::set_payload<0>(0);
-	auto p0 = pt::get_payload<0>();
-	auto p1 = pt::get_payload<float, 0>();
-	auto rayDir = pt::get_payload<RayDirType>();
+	gluon::set_payload<0>(0);
+	auto p0 = gluon::get_payload<0>();
+	auto p1 = gluon::get_payload<float, 0>();
+	auto rayDir = gluon::get_payload<RayDirType>();
 	rayDir = float3{ 0, 1, 0 };
-	pt::set_payload(rayDir);
+	gluon::set_payload(rayDir);
 }

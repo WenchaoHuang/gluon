@@ -26,7 +26,7 @@
 #include <nucleus/array.h>
 #include <nucleus/array_2d.h>
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	/*****************************************************************************
 	*****************************    DenoiserImpl    *****************************

@@ -22,7 +22,7 @@
 
 #include <stdio.h>
 #include <cuda_runtime.h>
-#include <photon/macros.h>
+#include <gluon/macros.h>
 #include <device_launch_parameters.h>
 #include <optix_device.h>
 #include "launch_params.h"

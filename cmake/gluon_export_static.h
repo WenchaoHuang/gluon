@@ -25,12 +25,4 @@
 ****************************    Export/Import API     ****************************
 *********************************************************************************/
 
-#if defined(_WIN32)
-	#ifdef PHOTON_API_BUILD
-		#define PHOTON_API		__declspec(dllexport)
-  	#else
-		#define PHOTON_API		__declspec(dllimport)
-	#endif
-#else
-	#define PHOTON_API
-#endif
+#define GLUON_API

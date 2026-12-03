@@ -32,11 +32,11 @@
 #include <nucleus/runtime.h>
 #include <nucleus/device_span.h>
 
-#include <photon/pipeline.h>
-#include <photon/sbt_record.h>
-#include <photon/accel_struct.h>
-#include <photon/build_inputs.h>
-#include <photon/device_context.h>
+#include <gluon/pipeline.h>
+#include <gluon/sbt_record.h>
+#include <gluon/accel_struct.h>
+#include <gluon/build_inputs.h>
+#include <gluon/device_context.h>
 
 #include "launch_params.h"
 #include "phong_scene.optixir.h"
@@ -86,7 +86,7 @@ static inline float3 normalize(float3 v)
 *********************************************************************************/
 
 //	Creates a ground plane (two triangles forming a quad)
-static void build_triangle_gas(pt::AccelStructTriangle & accel_struct,
+static void build_triangle_gas(gluon::AccelStructTriangle & accel_struct,
 							   ns::Stream & stream, ns::AllocPtr allocator,
 							   ns::Array<float3> & vertex_buffer,
 							   ns::Array<unsigned int> & index_buffer)
@@ -109,7 +109,7 @@ static void build_triangle_gas(pt::AccelStructTriangle & accel_struct,
 	stream.memcpy(vertex_buffer.data(), vertices.data(), vertices.size());
 	stream.memcpy(index_buffer.data(), indices.data(), indices.size());
 
-	pt::BuildInputTriangles build_input;
+	gluon::BuildInputTriangles build_input;
 	build_input.set_index_buffer(index_buffer.span());
 	build_input.set_vertex_buffer(vertex_buffer.span());
 
@@ -120,7 +120,7 @@ static void build_triangle_gas(pt::AccelStructTriangle & accel_struct,
 **************************    Helper: Build Spheres    ***************************
 *********************************************************************************/
 
-static void build_sphere_gas(pt::AccelStructSphere & accel_struct,
+static void build_sphere_gas(gluon::AccelStructSphere & accel_struct,
 							 ns::Stream & stream, ns::AllocPtr allocator,
 							 ns::Array<float3> & center_buffer, ns::Array<float> & radius_buffer)
 {
@@ -138,7 +138,7 @@ static void build_sphere_gas(pt::AccelStructSphere & accel_struct,
 	stream.memcpy(center_buffer.data(), centers.data(), centers.size());
 	stream.memcpy(radius_buffer.data(), radii.data(), radii.size());
 
-	pt::BuildInputSpheres buildInput;
+	gluon::BuildInputSpheres buildInput;
 	buildInput.set_vertex_buffer(center_buffer.span());
 	buildInput.set_radius_buffer(radius_buffer.span());
 
@@ -149,7 +149,7 @@ static void build_sphere_gas(pt::AccelStructSphere & accel_struct,
 ***************************    Helper: Build Curves    ***************************
 *********************************************************************************/
 
-static void build_curve_gas(pt::AccelStructCurve & accelStruct,
+static void build_curve_gas(gluon::AccelStructCurve & accelStruct,
 							ns::Stream & stream, ns::AllocPtr allocator,
 							ns::Array<float4> & control_point_buffer,
 							ns::Array<float> & curve_width_buffer,
@@ -179,7 +179,7 @@ static void build_curve_gas(pt::AccelStructCurve & accelStruct,
 	stream.memcpy(curve_index_buffer.data(), segment_indices.data(), segment_indices.size());
 	stream.memcpy(curve_width_buffer.data(), widths.data(), widths.size());
 
-	pt::BuildInputCurves build_input;
+	gluon::BuildInputCurves build_input;
 	build_input.set_endcap_flags(OPTIX_CURVE_ENDCAP_DEFAULT);
 	build_input.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
 	build_input.set_vertex_buffers(control_point_buffer.span());
@@ -193,9 +193,9 @@ static void build_curve_gas(pt::AccelStructCurve & accelStruct,
 ***************************    Helper: Build AABBs    ****************************
 *********************************************************************************/
 
-static void build_aabb_gas(pt::AccelStructAabb & accelStruct,
+static void build_aabb_gas(gluon::AccelStructAabb & accelStruct,
 						 ns::Stream & stream, ns::AllocPtr allocator,
-						 ns::Array<pt::Aabb> & aabb_buffer,
+						 ns::Array<gluon::Aabb> & aabb_buffer,
 						 ns::Array<float3> & aabb_center_buffer,
 						 float & out_radius)
 {
@@ -209,7 +209,7 @@ static void build_aabb_gas(pt::AccelStructAabb & accelStruct,
 		{  2.5f, -0.2f,  2.5f },
 	};
 
-	std::vector<pt::Aabb> aabbs(centers.size());
+	std::vector<gluon::Aabb> aabbs(centers.size());
 	for (size_t i = 0; i < centers.size(); i++)
 	{
 		aabbs[i].lower.x = centers[i].x - radius;
@@ -220,12 +220,12 @@ static void build_aabb_gas(pt::AccelStructAabb & accelStruct,
 		aabbs[i].upper.z = centers[i].z + radius;
 	}
 
-	aabb_buffer = ns::Array<pt::Aabb>(allocator, aabbs.size());
+	aabb_buffer = ns::Array<gluon::Aabb>(allocator, aabbs.size());
 	aabb_center_buffer = ns::Array<float3>(allocator, centers.size());
 	stream.memcpy(aabb_buffer.data(), aabbs.data(), aabbs.size());
 	stream.memcpy(aabb_center_buffer.data(), centers.data(), centers.size());
 
-	pt::BuildInputAabbs build_input;
+	gluon::BuildInputAabbs build_input;
 	build_input.set_aabb_buffer(aabb_buffer.span());
 
 	accelStruct.build(stream, allocator, { build_input }, {});
@@ -344,7 +344,7 @@ int main()
 {
 	//	Initialize context and device
 	auto device = ns::Runtime::device(0);
-	auto device_ctx = pt::DeviceContext::create(device);
+	auto device_ctx = gluon::DeviceContext::create(device);
 	auto allocator = device->default_allocator();
 	auto & stream = device->default_stream();
 
@@ -367,30 +367,30 @@ int main()
 	auto module = device_ctx->create_module(phong_scene_optixir, pipeline_compile_options, module_compile_options);
 
 	//	Programs
-	auto prog_raygen = pt::Program::raygen(module->entry("__raygen__"));
-	auto prog_miss = pt::Program::miss(module->entry("__miss__"));
+	auto prog_raygen = gluon::Program::raygen(module->entry("__raygen__"));
+	auto prog_miss = gluon::Program::miss(module->entry("__miss__"));
 
 	//	Hitgroup for triangles (built-in intersection)
-	auto prog_hit_triangle = pt::Program::hitgroup({}, {}, module->entry("__closesthit__triangle"));
+	auto prog_hit_triangle = gluon::Program::hitgroup({}, {}, module->entry("__closesthit__triangle"));
 
 	//	Hitgroup for spheres (built-in intersection)
 	OptixBuiltinISOptions sphere_options = {};
 	sphere_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
 	auto sphere_is = device_ctx->get_builtin_IS_entry(sphere_options, pipeline_compile_options);
-	auto prog_hit_sphere = pt::Program::hitgroup(sphere_is, {}, module->entry("__closesthit__sphere"));
+	auto prog_hit_sphere = gluon::Program::hitgroup(sphere_is, {}, module->entry("__closesthit__sphere"));
 
 	//	Hitgroup for curves (built-in intersection)
 	OptixBuiltinISOptions curve_is_options = {};
 	curve_is_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE;
 	auto curve_is = device_ctx->get_builtin_IS_entry(curve_is_options, pipeline_compile_options);
-	auto prog_hit_curve = pt::Program::hitgroup(curve_is, {}, module->entry("__closesthit__curve"));
+	auto prog_hit_curve = gluon::Program::hitgroup(curve_is, {}, module->entry("__closesthit__curve"));
 
 	//	Hitgroup for AABB custom primitives (custom intersection)
-	auto prog_hit_aabb = pt::Program::hitgroup(module->entry("__intersection__aabb"), {}, module->entry("__closesthit__aabb"));
+	auto prog_hit_aabb = gluon::Program::hitgroup(module->entry("__intersection__aabb"), {}, module->entry("__closesthit__aabb"));
 
-	pt::Pipeline pipeline(device_ctx,
-						  { prog_raygen, prog_miss, prog_hit_triangle, prog_hit_sphere, prog_hit_curve, prog_hit_aabb },
-						  pipeline_compile_options);
+	gluon::Pipeline pipeline(device_ctx,
+							 { prog_raygen, prog_miss, prog_hit_triangle, prog_hit_sphere, prog_hit_curve, prog_hit_aabb },
+							 pipeline_compile_options);
 
 	//	========================================================================
 	//	Build Geometry Acceleration Structures (GAS)
@@ -399,27 +399,27 @@ int main()
 	//	--- 1. Triangle GAS (ground plane) ---
 	ns::Array<float3> triangle_vertices;
 	ns::Array<unsigned int> triangle_indices;
-	pt::AccelStructTriangle triangle_gas(device_ctx);
+	gluon::AccelStructTriangle triangle_gas(device_ctx);
 	build_triangle_gas(triangle_gas, stream, allocator, triangle_vertices, triangle_indices);
 
 	//	--- 2. Sphere GAS ---
 	ns::Array<float> sphere_radii;
 	ns::Array<float3> sphere_centers;
-	pt::AccelStructSphere sphere_gas(device_ctx);
+	gluon::AccelStructSphere sphere_gas(device_ctx);
 	build_sphere_gas(sphere_gas, stream, allocator, sphere_centers, sphere_radii);
 
 	//	--- 3. Curve GAS ---
 	ns::Array<float> curve_widths;
 	ns::Array<float4> curve_control_points;
 	ns::Array<unsigned int> curve_indices;
-	pt::AccelStructCurve curve_gas(device_ctx);
+	gluon::AccelStructCurve curve_gas(device_ctx);
 	build_curve_gas(curve_gas, stream, allocator, curve_control_points, curve_widths, curve_indices);
 
 	//	--- 4. AABB GAS (custom primitives) ---
 	float aabb_radius = 0.0f;
 	ns::Array<float3> aabb_centers;
-	ns::Array<pt::Aabb> aabb_buffer;
-	pt::AccelStructAabb aabb_gas(device_ctx);
+	ns::Array<gluon::Aabb> aabb_buffer;
+	gluon::AccelStructAabb aabb_gas(device_ctx);
 	build_aabb_gas(aabb_gas, stream, allocator, aabb_buffer, aabb_centers, aabb_radius);
 
 	//	========================================================================
@@ -471,8 +471,8 @@ int main()
 	stream.memcpy(dev_instances.data(), instances.data(), instances.size());
 
 	//	Build IAS
-	pt::InstAccelStruct ias(device_ctx);
-	pt::AccelStruct::BuildOptions ias_build_options = {};
+	gluon::InstAccelStruct ias(device_ctx);
+	gluon::AccelStruct::BuildOptions ias_build_options = {};
 	ias.build(stream, allocator, dev_instances.span(), instances.size(), ias_build_options);
 
 	//	========================================================================
@@ -506,23 +506,23 @@ int main()
 	hit_data_aabb.aabb_radius = aabb_radius;
 
 	//	Allocate SBT records on device
-	ns::Array<pt::SbtRecord<>>				dev_raygen_record(allocator, 1);
-	ns::Array<pt::SbtRecord<>>				dev_miss_record(allocator, 1);
-	ns::Array<pt::SbtRecord<HitGroupData>>	dev_hit_records(allocator, 4);
+	ns::Array<gluon::SbtRecord<>>				dev_raygen_record(allocator, 1);
+	ns::Array<gluon::SbtRecord<>>				dev_miss_record(allocator, 1);
+	ns::Array<gluon::SbtRecord<HitGroupData>>	dev_hit_records(allocator, 4);
 
 	//	Upload raygen & miss SBT headers
 	stream.memcpy(&dev_raygen_record.data()->header, &prog_raygen->header(), 1);
 	stream.memcpy(&dev_miss_record.data()->header, &prog_miss->header(), 1);
 
 	//	Upload hitgroup SBT records
-	pt::SbtRecord<HitGroupData> hit_records[4];
-	memcpy(&hit_records[0].header, &prog_hit_triangle->header(), sizeof(pt::SbtHeader));
+	gluon::SbtRecord<HitGroupData> hit_records[4];
+	memcpy(&hit_records[0].header, &prog_hit_triangle->header(), sizeof(gluon::SbtHeader));
 	hit_records[0].data = hit_data_triangle;
-	memcpy(&hit_records[1].header, &prog_hit_sphere->header(), sizeof(pt::SbtHeader));
+	memcpy(&hit_records[1].header, &prog_hit_sphere->header(), sizeof(gluon::SbtHeader));
 	hit_records[1].data = hit_data_sphere;
-	memcpy(&hit_records[2].header, &prog_hit_curve->header(), sizeof(pt::SbtHeader));
+	memcpy(&hit_records[2].header, &prog_hit_curve->header(), sizeof(gluon::SbtHeader));
 	hit_records[2].data = hit_data_curve;
-	memcpy(&hit_records[3].header, &prog_hit_aabb->header(), sizeof(pt::SbtHeader));
+	memcpy(&hit_records[3].header, &prog_hit_aabb->header(), sizeof(gluon::SbtHeader));
 	hit_records[3].data = hit_data_aabb;
 
 	stream.memcpy(dev_hit_records.data(), hit_records, 4);
@@ -531,10 +531,10 @@ int main()
 	OptixShaderBindingTable sbt = {};
 	sbt.raygenRecord = (CUdeviceptr)dev_raygen_record.data();
 	sbt.missRecordBase = (CUdeviceptr)dev_miss_record.data();
-	sbt.missRecordStrideInBytes = sizeof(pt::SbtRecord<>);
+	sbt.missRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
 	sbt.missRecordCount = 1;
 	sbt.hitgroupRecordBase = (CUdeviceptr)dev_hit_records.data();
-	sbt.hitgroupRecordStrideInBytes = sizeof(pt::SbtRecord<HitGroupData>);
+	sbt.hitgroupRecordStrideInBytes = sizeof(gluon::SbtRecord<HitGroupData>);
 	sbt.hitgroupRecordCount = 4;
 
 	//	========================================================================

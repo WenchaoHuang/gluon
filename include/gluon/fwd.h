@@ -21,8 +21,46 @@
  */
 #pragma once
 
+#include "macros.h"
+#include <nucleus/fwd.h>
+#include <nucleus/version.h>
+#include <nucleus/vector_types.h>
+
 /*********************************************************************************
-****************************    Export/Import API     ****************************
+***************************    Forward Declarations    ***************************
 *********************************************************************************/
 
-#define PHOTON_API
+namespace GLUON_NAMESPACE
+{
+	class Module;
+	class Program;
+	class Pipeline;
+	class Denoiser;
+	class DeviceContext;
+	struct ProgramEntry;
+
+	class AccelStruct;
+	class InstAccelStruct;
+	class GeomAccelStruct;
+	class AccelStructAabb;
+	class AccelStructCurve;
+	class AccelStructSphere;
+	class AccelStructTriangle;
+
+	class BuildInputAabbs;
+	class BuildInputCurves;
+	class BuildInputSpheres;
+	class BuildInputTriangles;
+
+	struct NS_ALIGN(16) Color4f { float r, g, b, a; };
+	struct NS_ALIGN(16) Mat4x4 { ns::float4 rows[4]; };
+	struct NS_ALIGN(8) Aabb { ns::float3 lower, upper; };
+
+	inline constexpr ns::Version VERSION{ GLUON_VERSION_MAJOR, GLUON_VERSION_MINOR, GLUON_VERSION_PATCH };
+
+	/*****************************************************************************
+	******************************    Type alias    ******************************
+	*****************************************************************************/
+
+	using SharedContext = std::shared_ptr<DeviceContext>;
+}

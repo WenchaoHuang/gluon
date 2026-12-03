@@ -31,7 +31,7 @@
 #include <nucleus/device_span.h>
 #include <nucleus/vector_traits.h>
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	/*****************************************************************************
 	*******************************    Concepts    *******************************

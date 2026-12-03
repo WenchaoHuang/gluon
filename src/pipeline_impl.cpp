@@ -26,7 +26,7 @@
 #include <nucleus/stream.h>
 #include <optix_stubs.h>
 
-PHOTON_USING_NAMESPACE
+GLUON_USING_NAMESPACE
 
 /*********************************************************************************
 *****************************    queryProgramType    *****************************

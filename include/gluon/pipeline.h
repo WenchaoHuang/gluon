@@ -28,7 +28,7 @@
 #include <optix.h>
 #include <string>
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	//!	Lightweight reference to a shader entry point.
 	//! Does not create any OptiX resources. Pass to Program factory methods to create program groups.
@@ -86,19 +86,19 @@ namespace PHOTON_NAMESPACE
 		virtual const SbtHeader & header() const = 0;
 
 		//!	@brief		Create a miss program group.
-		PHOTON_API static std::shared_ptr<Program> miss(const ProgramEntry & ms);
+		GLUON_API static std::shared_ptr<Program> miss(const ProgramEntry & ms);
 
 		//!	@brief		Create a raygen program group.
-		PHOTON_API static std::shared_ptr<Program> raygen(const ProgramEntry & rg);
+		GLUON_API static std::shared_ptr<Program> raygen(const ProgramEntry & rg);
 
 		//!	@brief		Create an exception program group.
-		PHOTON_API static std::shared_ptr<Program> exception(const ProgramEntry & ex);
+		GLUON_API static std::shared_ptr<Program> exception(const ProgramEntry & ex);
 
 		//!	@brief		Create a callables program group. Either entry can be empty.
-		PHOTON_API static std::shared_ptr<Program> callables(const ProgramEntry & dc, const ProgramEntry & cc);
+		GLUON_API static std::shared_ptr<Program> callables(const ProgramEntry & dc, const ProgramEntry & cc);
 
 		//!	@brief		Create a hitgroup program group. Any entry can be empty (default ProgramEntry{}).
-		PHOTON_API static std::shared_ptr<Program> hitgroup(const ProgramEntry & is, const ProgramEntry & ah, const ProgramEntry & ch);
+		GLUON_API static std::shared_ptr<Program> hitgroup(const ProgramEntry & is, const ProgramEntry & ah, const ProgramEntry & ch);
 	};
 
 	/*****************************************************************************
@@ -121,7 +121,7 @@ namespace PHOTON_NAMESPACE
 		Pipeline() : context_(nullptr), pipeline_(nullptr) {}
 
 		//!	@brief	
-		PHOTON_API explicit Pipeline(SharedContext context,
+		GLUON_API explicit Pipeline(SharedContext context,
 									 ns::Span<const std::shared_ptr<Program>> programs,
 									 const OptixPipelineCompileOptions & pipeline_compile_options = OptixPipelineCompileOptions{},
 									 const OptixPipelineLinkOptions & pipeline_link_options = OptixPipelineLinkOptions{});
@@ -133,7 +133,7 @@ namespace PHOTON_NAMESPACE
 		void operator=(Pipeline && rhs) noexcept { context_ = std::exchange(rhs.context_, nullptr);	pipeline_ = std::exchange(rhs.pipeline_, nullptr); }
 
 		//!	@brief	Destructor.
-		PHOTON_API ~Pipeline();
+		GLUON_API ~Pipeline();
 
 	public:
 
@@ -178,7 +178,7 @@ namespace PHOTON_NAMESPACE
 		 *	@brief		Internal implementation of pipeline launch.
 		 *	@note		This is the low-level entry point that forwards the call to the OptiX API with untyped pipeline parameters.
 		 */
-		PHOTON_API void do_launch(ns::Stream & stream, const void * pipeline_params, size_t pipeline_params_size, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height, unsigned int depth);
+		GLUON_API void do_launch(ns::Stream & stream, const void * pipeline_params, size_t pipeline_params_size, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height, unsigned int depth);
 
 	private:
 

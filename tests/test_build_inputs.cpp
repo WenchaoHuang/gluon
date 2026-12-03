@@ -22,7 +22,7 @@
 
 #include <cassert>
 #include <cstdint>
-#include <photon/build_inputs.h>
+#include <gluon/build_inputs.h>
 
 /*********************************************************************************
 ****************************    test_build_inputs    *****************************
@@ -31,7 +31,7 @@
 void test_build_inputs()
 {
 	const auto radius_address = reinterpret_cast<const float*>(std::uintptr_t{ 0x2000 });
-	const auto aabb_address = reinterpret_cast<const pt::Aabb*>(std::uintptr_t{ 0x5000 });
+	const auto aabb_address = reinterpret_cast<const gluon::Aabb*>(std::uintptr_t{ 0x5000 });
 	const auto vertex_address = reinterpret_cast<const ns::float3*>(std::uintptr_t{ 0x1000 });
 	const auto index_address = reinterpret_cast<const unsigned int*>(std::uintptr_t{ 0x3000 });
 	const auto offset_address = reinterpret_cast<const unsigned short*>(std::uintptr_t{ 0x4000 });
@@ -40,13 +40,13 @@ void test_build_inputs()
 	const dev::Span<const float> radii(radius_address, 12);
 	const dev::Span<const unsigned int> indices(index_address, 18);
 	const dev::Span<const unsigned short> offsets(offset_address, 6);
-	const dev::Span<const pt::Aabb> aabbs(aabb_address, 7);
+	const dev::Span<const gluon::Aabb> aabbs(aabb_address, 7);
 	const dev::Span<const ns::byte> raw_radii[] = { ns::as_bytes(radii) };
 	const dev::Span<const ns::byte> raw_aabbs[] = { ns::as_bytes(aabbs) };
 	const dev::Span<const ns::byte> raw_vertices[] = { ns::as_bytes(vertices) };
 
 	// Typed triangle inputs infer all format, count and stride metadata.
-	pt::BuildInputTriangles triangles;
+	gluon::BuildInputTriangles triangles;
 	triangles.set_index_buffer(indices);
 	triangles.set_vertex_buffer(vertices);
 	triangles.set_sbt_index_offsets(offsets);
@@ -68,7 +68,7 @@ void test_build_inputs()
 	assert(triangle_native.primitiveIndexOffset == 11);
 
 	// A copied wrapper rebinds native host pointers to its own vector storage.
-	pt::BuildInputTriangles copied_triangles = triangles;
+	gluon::BuildInputTriangles copied_triangles = triangles;
 	auto copied_triangle_native = copied_triangles.native();
 	assert(copied_triangle_native.vertexBuffers != triangle_native.vertexBuffers);
 	assert(copied_triangle_native.flags != triangle_native.flags);
@@ -77,12 +77,12 @@ void test_build_inputs()
 
 	// Raw interfaces preserve explicitly supplied layout metadata.
 	const dev::Span<const ns::byte> raw_indices(reinterpret_cast<const ns::byte*>(index_address), 32);
-	triangles.set_index_buffer(raw_indices, pt::IndicesFormat::Ushort3, 8);
+	triangles.set_index_buffer(raw_indices, gluon::IndicesFormat::Ushort3, 8);
 	triangle_native = triangles.native();
 	assert(triangle_native.indexFormat == OPTIX_INDICES_FORMAT_UNSIGNED_SHORT3);
 	assert(triangle_native.indexStrideInBytes == 8);
 	assert(triangle_native.numIndexTriplets == 4);
-	triangles.set_vertex_buffers(raw_vertices, pt::VertexFormat::Float3, 9, 16);
+	triangles.set_vertex_buffers(raw_vertices, gluon::VertexFormat::Float3, 9, 16);
 	triangle_native = triangles.native();
 	assert(triangle_native.vertexBuffers[0] == reinterpret_cast<CUdeviceptr>(vertex_address));
 	assert(triangle_native.numVertices == 9);
@@ -94,7 +94,7 @@ void test_build_inputs()
 	assert(triangles.native().numSbtRecords == 5);
 
 	// Sphere inputs own both host-side device-pointer arrays and the flag array.
-	pt::BuildInputSpheres spheres;
+	gluon::BuildInputSpheres spheres;
 	spheres.set_radius_buffer(radii);
 	spheres.set_vertex_buffer(vertices);
 	spheres.set_sbt_index_offsets(offsets);
@@ -122,7 +122,7 @@ void test_build_inputs()
 	const auto curve_vertex_address = reinterpret_cast<const ns::float4*>(std::uintptr_t{ 0x6000 });
 	const dev::Span<const ns::float4> curve_vertices(curve_vertex_address, 9);
 	const dev::Span<const ns::byte> raw_curve_vertices[] = { ns::as_bytes(curve_vertices) };
-	pt::BuildInputCurves curves;
+	gluon::BuildInputCurves curves;
 	curves.set_width_buffer(radii);
 	curves.set_index_buffer(indices);
 	curves.set_primitive_index_offset(23);
@@ -150,7 +150,7 @@ void test_build_inputs()
 #endif
 
 	// Typed AABB inputs infer primitive count and element stride.
-	pt::BuildInputAabbs custom_primitives;
+	gluon::BuildInputAabbs custom_primitives;
 	custom_primitives.set_aabb_buffer(aabbs);
 	custom_primitives.set_sbt_index_offsets(offsets);
 	custom_primitives.set_primitive_index_offset(29);
@@ -158,7 +158,7 @@ void test_build_inputs()
 	auto aabb_native = custom_primitives.native();
 	assert(aabb_native.aabbBuffers[0] == reinterpret_cast<CUdeviceptr>(aabb_address));
 	assert(aabb_native.numPrimitives == aabbs.size());
-	assert(aabb_native.strideInBytes == sizeof(pt::Aabb));
+	assert(aabb_native.strideInBytes == sizeof(gluon::Aabb));
 	assert(aabb_native.numSbtRecords == 4);
 	assert(aabb_native.sbtIndexOffsetSizeInBytes == sizeof(unsigned short));
 	assert(aabb_native.sbtIndexOffsetStrideInBytes == sizeof(unsigned short));

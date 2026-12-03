@@ -20,8 +20,8 @@
 
 cmake_minimum_required(VERSION 3.18)
 
-# Project name: Photon
-project(Photon VERSION 0.1.0 LANGUAGES CXX CUDA)
+# Project name: Gluon
+project(Gluon VERSION 0.1.0 LANGUAGES CXX CUDA)
 
 # Find Nucleus library
 if(NOT TARGET Nucleus::nucleus)
@@ -32,9 +32,9 @@ endif()
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 # Library options
-option(PHOTON_BUILD_TESTS "Build tests for photon library" OFF)
-option(PHOTON_BUILD_EXAMPLES "Build examples for photon library" OFF)
-option(PHOTON_BUILD_SHARED_LIB "Build Photon as shared library" ON)
+option(GLUON_BUILD_TESTS "Build tests for gluon library" OFF)
+option(GLUON_BUILD_EXAMPLES "Build examples for gluon library" OFF)
+option(GLUON_BUILD_SHARED_LIB "Build Gluon as shared library" ON)
 
 # Optix SDK
 set(OPTIX_INCLUDE "${PROJECT_SOURCE_DIR}/deps/optix-dev/include" CACHE PATH "Path to OptiX include directory")
@@ -45,7 +45,7 @@ if(NOT EXISTS "${OPTIX_INCLUDE}/optix.h")
 endif()
 
 # Target name
-set(TARGET_NAME photon)
+set(TARGET_NAME gluon)
 
 # Set C++ standard
 set(CMAKE_CXX_STANDARD 20)
@@ -54,9 +54,9 @@ set(CMAKE_CUDA_STANDARD 20)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 # Source files
-file(GLOB PHOTON_SOURCES CONFIGURE_DEPENDS
-	"${PROJECT_SOURCE_DIR}/include/photon/*.cuh"
-	"${PROJECT_SOURCE_DIR}/include/photon/*.h"
+file(GLOB GLUON_SOURCES CONFIGURE_DEPENDS
+	"${PROJECT_SOURCE_DIR}/include/gluon/*.cuh"
+	"${PROJECT_SOURCE_DIR}/include/gluon/*.h"
 	"${PROJECT_SOURCE_DIR}/src/*.cpp"
 	"${PROJECT_SOURCE_DIR}/src/*.cuh"
 	"${PROJECT_SOURCE_DIR}/src/*.cu"
@@ -65,18 +65,18 @@ file(GLOB PHOTON_SOURCES CONFIGURE_DEPENDS
 
 # Generate public compile-time version definitions.
 configure_file(
-	${CMAKE_CURRENT_SOURCE_DIR}/cmake/photon_version.h.in
-	${CMAKE_CURRENT_BINARY_DIR}/photon_version.h
+	${CMAKE_CURRENT_SOURCE_DIR}/cmake/gluon_version.h.in
+	${CMAKE_CURRENT_BINARY_DIR}/gluon_version.h
 	@ONLY
 )
 
 # Build library
-if (PHOTON_BUILD_SHARED_LIB)
+if (GLUON_BUILD_SHARED_LIB)
 	# Create the shared library
-	add_library(${TARGET_NAME} SHARED ${PHOTON_SOURCES})
+	add_library(${TARGET_NAME} SHARED ${GLUON_SOURCES})
 
 	# Export macro
-	target_compile_definitions(${TARGET_NAME} PRIVATE PHOTON_API_BUILD)
+	target_compile_definitions(${TARGET_NAME} PRIVATE GLUON_API_BUILD)
 
 	# Export header
 	configure_file(
@@ -86,7 +86,7 @@ if (PHOTON_BUILD_SHARED_LIB)
 	)
 else()
 	# Create the static library
-	add_library(${TARGET_NAME} STATIC ${PHOTON_SOURCES})
+	add_library(${TARGET_NAME} STATIC ${GLUON_SOURCES})
 
 	# Export header
 	configure_file(
@@ -97,7 +97,7 @@ else()
 endif()
 
 # Public namespaced alias
-add_library(Photon::photon ALIAS ${TARGET_NAME})
+add_library(Gluon::gluon ALIAS ${TARGET_NAME})
 
 # Link directories
 target_link_libraries(${TARGET_NAME} PUBLIC nucleus)
@@ -106,7 +106,7 @@ target_link_libraries(${TARGET_NAME} PUBLIC nucleus)
 target_include_directories(${TARGET_NAME} PUBLIC ${OPTIX_INCLUDE})
 target_include_directories(${TARGET_NAME} PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
 target_include_directories(${TARGET_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_include_directories(${TARGET_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include/photon)
+target_include_directories(${TARGET_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include/gluon)
 
 # MSVC settings
 if(MSVC)
@@ -129,11 +129,11 @@ source_group("Source Files" FILES ${CMAKE_CURRENT_SOURCE_DIR}/src/denoiser_impl.
 source_group("Source Files" FILES ${CMAKE_CURRENT_SOURCE_DIR}/src/device_context_impl.h)
 
 # Optional: Add tests if enabled
-if(PHOTON_BUILD_TESTS)
+if(GLUON_BUILD_TESTS)
 	add_subdirectory(tests)
 endif()
 
 # Optional: Add examples if enabled
-if(PHOTON_BUILD_EXAMPLES)
+if(GLUON_BUILD_EXAMPLES)
 	add_subdirectory(examples)
 endif()

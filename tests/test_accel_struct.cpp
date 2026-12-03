@@ -25,8 +25,8 @@
 #include <nucleus/stream.h>
 #include <nucleus/runtime.h>
 
-#include <photon/accel_struct.h>
-#include <photon/device_context.h>
+#include <gluon/accel_struct.h>
+#include <gluon/device_context.h>
 
 /*********************************************************************************
 ****************************    test_accel_struct    *****************************
@@ -35,24 +35,24 @@
 void test_accel_struct()
 {
 	auto device = ns::Runtime::device(0);
-	auto device_ctx = pt::DeviceContext::create(device);
+	auto device_ctx = gluon::DeviceContext::create(device);
 	auto allocator = device->default_allocator();
 	auto & stream = device->default_stream();
 
 	//	Accel structs can be directly constructed by passing a device context.
-	auto inst_accel_struct = std::make_unique<pt::InstAccelStruct>(device_ctx);
-	auto accel_struct_aabb = std::make_unique<pt::AccelStructAabb>(device_ctx);
-	auto accel_struct_triangle = std::make_unique<pt::AccelStructTriangle>(device_ctx);
+	auto inst_accel_struct = std::make_unique<gluon::InstAccelStruct>(device_ctx);
+	auto accel_struct_aabb = std::make_unique<gluon::AccelStructAabb>(device_ctx);
+	auto accel_struct_triangle = std::make_unique<gluon::AccelStructTriangle>(device_ctx);
 
 	assert(inst_accel_struct != nullptr);
 	assert(accel_struct_aabb != nullptr);
 	assert(accel_struct_triangle != nullptr);
 #if OPTIX_VERSION >= 70100
-	auto accel_struct_curve = std::make_unique<pt::AccelStructCurve>(device_ctx);
+	auto accel_struct_curve = std::make_unique<gluon::AccelStructCurve>(device_ctx);
 	assert(accel_struct_curve != nullptr);
 #endif
 #if OPTIX_VERSION >= 70500
-	auto accel_struct_sphere = std::make_unique<pt::AccelStructSphere>(device_ctx);
+	auto accel_struct_sphere = std::make_unique<gluon::AccelStructSphere>(device_ctx);
 	assert(accel_struct_sphere != nullptr);
 #endif
 }

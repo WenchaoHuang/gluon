@@ -22,9 +22,9 @@
 
 #include <stdio.h>
 #include <cuda_runtime.h>
-#include <photon/macros.h>
-#include <photon/payload.cuh>
-#include <photon/sbt_record.h>
+#include <gluon/macros.h>
+#include <gluon/payload.cuh>
+#include <gluon/sbt_record.h>
 #include <device_launch_parameters.h>
 #include <optix_device.h>
 #include "launch_params.h"
@@ -105,7 +105,7 @@ static __device__ float3 phongShade(float3 hit_point, float3 normal, const Mater
 *****************************    Payload Types    ********************************
 *********************************************************************************/
 
-using PayloadColor = pt::Payload<float3, 0, 1, 2>;
+using PayloadColor = gluon::Payload<float3, 0, 1, 2>;
 
 /*********************************************************************************
 *********************************    Raygen    ***********************************
@@ -157,7 +157,7 @@ __RT_KERNEL__ void __miss__()
 	float t = 0.5f * (ray_dir.y + 1.0f);
 	float3 bg_color = (1.0f - t) * float3{ 0.96f, 0.93f, 0.90f } + t * float3{ 0.50f, 0.68f, 0.95f };
 
-	pt::set_payload<float3, 0, 1, 2>(bg_color);
+	gluon::set_payload<float3, 0, 1, 2>(bg_color);
 }
 
 /*********************************************************************************
@@ -195,7 +195,7 @@ __RT_KERNEL__ void __closesthit__triangle()
 	normal = normalize(optixTransformNormalFromObjectToWorldSpace(normal));
 
 	float3 color = phongShade(hit_point, normal, data->material);
-	pt::set_payload<float3, 0, 1, 2>(color);
+	gluon::set_payload<float3, 0, 1, 2>(color);
 }
 
 /*********************************************************************************
@@ -220,7 +220,7 @@ __RT_KERNEL__ void __closesthit__sphere()
 	float3 normal = normalize(hit_point - world_center);
 
 	float3 color = phongShade(hit_point, normal, data->material);
-	pt::set_payload<float3, 0, 1, 2>(color);
+	gluon::set_payload<float3, 0, 1, 2>(color);
 }
 
 /*********************************************************************************
@@ -258,7 +258,7 @@ __RT_KERNEL__ void __closesthit__curve()
 	}
 
 	float3 color = phongShade(hit_point, normal, data->material);
-	pt::set_payload<float3, 0, 1, 2>(color);
+	gluon::set_payload<float3, 0, 1, 2>(color);
 }
 
 /*********************************************************************************
@@ -330,5 +330,5 @@ __RT_KERNEL__ void __closesthit__aabb()
 	float3 hit_point = ray_origin + ray_tmax * ray_dir;
 
 	float3 color = phongShade(hit_point, normal, data->material);
-	pt::set_payload<float3, 0, 1, 2>(color);
+	gluon::set_payload<float3, 0, 1, 2>(color);
 }

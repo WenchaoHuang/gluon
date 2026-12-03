@@ -26,7 +26,7 @@
 
 #pragma warning(disable: 4324)		//!	structure was padded due to alignment specifier.
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	/*****************************************************************************
 	*****************************    SbtRecord<T>    *****************************

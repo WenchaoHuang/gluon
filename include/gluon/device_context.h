@@ -25,7 +25,7 @@
 #include "pipeline.h"
 #include <optix.h>
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	/*****************************************************************************
 	******************************    DeviceProp    ******************************
@@ -72,7 +72,7 @@ namespace PHOTON_NAMESPACE
 	private:
 
 		//!	@brief		Create a context for the device.
-		PHOTON_API explicit DeviceContext(ns::Device * device, int log_level = 3, bool validation_mode = false);
+		GLUON_API explicit DeviceContext(ns::Device * device, int log_level = 3, bool validation_mode = false);
 
 	public:
 
@@ -98,7 +98,7 @@ namespace PHOTON_NAMESPACE
 		}
 
 		//!	@brief	Destructor.
-		PHOTON_API ~DeviceContext();
+		GLUON_API ~DeviceContext();
 
 	public:
 
@@ -112,7 +112,7 @@ namespace PHOTON_NAMESPACE
 		const DeviceProp & properties() const { return dev_prop_; }
 
 		//!	@brief		Create a module from a PTX string.
-		PHOTON_API std::shared_ptr<Module> create_module(const unsigned char * ptx_str, size_t ptx_size,
+		GLUON_API std::shared_ptr<Module> create_module(const unsigned char * ptx_str, size_t ptx_size,
 														 const OptixPipelineCompileOptions & pipeline_compile_options,
 														 const OptixModuleCompileOptions & module_compile_options = OptixModuleCompileOptions{});
 		
@@ -131,21 +131,21 @@ namespace PHOTON_NAMESPACE
 		 *	@param[in]	pipeline_compile_options - Pipeline compile options. Must be identical for all modules within the same pipeline.
 		 *	@return		A ProgramEntry of type BuiltinIntersection, ready to be passed to Program::hitgroup().
 		 */
-		PHOTON_API ProgramEntry get_builtin_IS_entry(OptixBuiltinISOptions builtin_options, const OptixPipelineCompileOptions & pipeline_compile_options);
+		GLUON_API ProgramEntry get_builtin_IS_entry(OptixBuiltinISOptions builtin_options, const OptixPipelineCompileOptions & pipeline_compile_options);
 
 		//!	@brief		Create accel structs.
-		PHOTON_API std::unique_ptr<InstAccelStruct> create_inst_accel_struct();
-		PHOTON_API std::unique_ptr<AccelStructAabb> create_accel_struct_aabb();
-		PHOTON_API std::unique_ptr<AccelStructTriangle> create_accel_struct_triangle();
+		GLUON_API std::unique_ptr<InstAccelStruct> create_inst_accel_struct();
+		GLUON_API std::unique_ptr<AccelStructAabb> create_accel_struct_aabb();
+		GLUON_API std::unique_ptr<AccelStructTriangle> create_accel_struct_triangle();
 	#if OPTIX_VERSION >= 70100
-		PHOTON_API std::unique_ptr<AccelStructCurve> create_accel_struct_curve();
+		GLUON_API std::unique_ptr<AccelStructCurve> create_accel_struct_curve();
 	#endif
 	#if OPTIX_VERSION >= 70500
-		PHOTON_API std::unique_ptr<AccelStructSphere> create_accel_struct_sphere();
+		GLUON_API std::unique_ptr<AccelStructSphere> create_accel_struct_sphere();
 	#endif
 
 		//! @brief		Create a denoiser.
-		PHOTON_API std::unique_ptr<Denoiser> create_denoiser();
+		GLUON_API std::unique_ptr<Denoiser> create_denoiser();
 
 	private:
 

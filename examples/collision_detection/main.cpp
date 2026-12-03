@@ -29,9 +29,9 @@
 #include <nucleus/runtime.h>
 #include <nucleus/scoped_timer.h>
 
-#include <photon/pipeline.h>
-#include <photon/accel_struct.h>
-#include <photon/device_context.h>
+#include <gluon/pipeline.h>
+#include <gluon/accel_struct.h>
+#include <gluon/device_context.h>
 #include "collision_pipeline.optixir.h"
 #include "launch_params.h"
 
@@ -47,7 +47,7 @@ int main()
 	std::default_random_engine	e;
 	std::uniform_real_distribution<float> d;
 	std::vector<ns::float3_16a>		leaf_pos(count);
-	std::vector<pt::Aabb>			leaf_aabb(count);
+	std::vector<gluon::Aabb>			leaf_aabb(count);
 
 	for (size_t i = 0; i < leaf_pos.size(); i++)
 	{
@@ -63,7 +63,7 @@ int main()
 	
 	//	context
 	auto device = ns::Runtime::device(0);
-	auto device_ctx = pt::DeviceContext::create(device);
+	auto device_ctx = gluon::DeviceContext::create(device);
 	auto allocator = device->default_allocator();
 	auto & stream = device->default_stream();
 
@@ -74,29 +74,29 @@ int main()
 	pipeline_compile_options.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS;
 	auto module = device_ctx->create_module(collision_pipeline_optixir, pipeline_compile_options, module_compile_options);
 
-	auto miss_prog = pt::Program::miss(module->entry("__miss__"));
-	auto raygen_prog = pt::Program::raygen(module->entry("__raygen__"));
-	auto intersection_prog = pt::Program::hitgroup(module->entry("__intersection__"), {}, {});
+	auto miss_prog = gluon::Program::miss(module->entry("__miss__"));
+	auto raygen_prog = gluon::Program::raygen(module->entry("__raygen__"));
+	auto intersection_prog = gluon::Program::hitgroup(module->entry("__intersection__"), {}, {});
 
-	pt::Pipeline pipeline(device_ctx, { raygen_prog, intersection_prog, miss_prog }, pipeline_compile_options);
+	gluon::Pipeline pipeline(device_ctx, { raygen_prog, intersection_prog, miss_prog }, pipeline_compile_options);
 
 	//	device data
-	ns::Array<int>					dev_count(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		dev_hit_record(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		dev_miss_record(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		dev_raygen_record(allocator, 1);
-	ns::Array<LaunchParams>			dev_launch_params(allocator, 1);
-	ns::Array<ns::float3_16a>		vert_pos(allocator, leaf_pos.size());
-	ns::Array<pt::Aabb>				aabb_buffer(allocator, leaf_aabb.size());
+	ns::Array<int>						dev_count(allocator, 1);
+	ns::Array<gluon::SbtRecord<>>		dev_hit_record(allocator, 1);
+	ns::Array<gluon::SbtRecord<>>		dev_miss_record(allocator, 1);
+	ns::Array<gluon::SbtRecord<>>		dev_raygen_record(allocator, 1);
+	ns::Array<LaunchParams>				dev_launch_params(allocator, 1);
+	ns::Array<ns::float3_16a>			vert_pos(allocator, leaf_pos.size());
+	ns::Array<gluon::Aabb>				aabb_buffer(allocator, leaf_aabb.size());
 	stream.memcpy(aabb_buffer.data(), leaf_aabb.data(), leaf_aabb.size());
 	stream.memcpy(vert_pos.data(), leaf_pos.data(), leaf_pos.size());
 
 	//	accel-struct
-	pt::AccelStructAabb accel_struct(device_ctx);
-	pt::BuildInputAabbs build_input;
+	gluon::AccelStructAabb accel_struct(device_ctx);
+	gluon::BuildInputAabbs build_input;
 	build_input.set_aabb_buffer(aabb_buffer.span());
 
-	pt::AccelStruct::BuildOptions build_options = { .header_size = 200 };
+	gluon::AccelStruct::BuildOptions build_options = { .header_size = 200 };
 
 	accel_struct.build(stream, allocator, { build_input }, build_options);
 
@@ -117,10 +117,10 @@ int main()
 	OptixShaderBindingTable sbt = {};
 	sbt.raygenRecord = (CUdeviceptr)dev_raygen_record.data();
 	sbt.hitgroupRecordBase = (CUdeviceptr)dev_hit_record.data();
-	sbt.hitgroupRecordStrideInBytes = sizeof(pt::SbtRecord<>);
+	sbt.hitgroupRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
 	sbt.hitgroupRecordCount = 1;
 	sbt.missRecordBase = (CUdeviceptr)dev_miss_record.data();
-	sbt.missRecordStrideInBytes = sizeof(pt::SbtRecord<>);
+	sbt.missRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
 	sbt.missRecordCount = 1;
 
 	std::future<std::chrono::nanoseconds> future_time_cost;

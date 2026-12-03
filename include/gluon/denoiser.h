@@ -26,7 +26,7 @@
 #include <nucleus/vector_types.h>
 #include <nucleus/device_pointer.h>
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	/*****************************************************************************
 	*******************************    Denoiser    *******************************

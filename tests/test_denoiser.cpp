@@ -24,8 +24,8 @@
 #include <nucleus/runtime.h>
 #include <nucleus/allocator.h>
 
-#include <photon/denoiser.h>
-#include <photon/device_context.h>
+#include <gluon/denoiser.h>
+#include <gluon/device_context.h>
 
 /*********************************************************************************
 ******************************    test_denoiser    *******************************
@@ -34,18 +34,18 @@
 void test_denoiser()
 {
 	auto device = ns::Runtime::device(0);
-	auto device_ctx = pt::DeviceContext::create(device);
+	auto device_ctx = gluon::DeviceContext::create(device);
 	auto denoiser = device_ctx->create_denoiser();
 	auto allocator = device->default_allocator();
 
 #if OPTIX_VERSION > 70500
-	denoiser->preallocate(allocator, pt::Denoiser::TemporalUpscale2x, 1024, 1024);
-	denoiser->preallocate(allocator, pt::Denoiser::Upscale2x, 1024, 1024);
+	denoiser->preallocate(allocator, gluon::Denoiser::TemporalUpscale2x, 1024, 1024);
+	denoiser->preallocate(allocator, gluon::Denoiser::Upscale2x, 1024, 1024);
 #endif
 #if OPTIX_VERSION > 70400
-	denoiser->preallocate(allocator, pt::Denoiser::Temporal, 1024, 1024);
+	denoiser->preallocate(allocator, gluon::Denoiser::Temporal, 1024, 1024);
 #endif
-	denoiser->preallocate(allocator, pt::Denoiser::Normal, 1024, 1024);
+	denoiser->preallocate(allocator, gluon::Denoiser::Normal, 1024, 1024);
 
 	assert(denoiser->max_input_width() == 1024);
 	assert(denoiser->max_input_height() == 1024);

@@ -24,7 +24,7 @@
 #include "pipeline.h"
 #include <optix.h>
 
-namespace PHOTON_NAMESPACE
+namespace GLUON_NAMESPACE
 {
 	/*****************************************************************************
 	*****************************    ProgramType    ******************************

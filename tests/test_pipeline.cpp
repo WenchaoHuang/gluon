@@ -26,8 +26,8 @@
 #include <nucleus/device.h>
 #include <nucleus/runtime.h>
 
-#include <photon/pipeline.h>
-#include <photon/device_context.h>
+#include <gluon/pipeline.h>
+#include <gluon/device_context.h>
 
 #include "launch_params.h"
 #include "rt_program.optixir.h"
@@ -39,7 +39,7 @@
 void test_pipeline()
 {
 	auto device = ns::Runtime::device(0);
-	auto context = pt::DeviceContext::create(device, 4, true);
+	auto context = gluon::DeviceContext::create(device, 4, true);
 	auto allocator = device->default_allocator();
 	auto & stream = device->default_stream();
 
@@ -68,17 +68,17 @@ void test_pipeline()
 	assert(entry_ch.module);
 	assert(entry_ms.module);
 
-	auto program_ms = pt::Program::miss(entry_ms);
-	auto program_rg = pt::Program::raygen(entry_rg);
-	auto program_ex = pt::Program::exception(entry_ex);
-	auto program_hg = pt::Program::hitgroup(entry_is, entry_ah, entry_ch);
-	auto program_cg = pt::Program::callables(entry_dc, entry_cc);
-	auto program_ch = pt::Program::hitgroup({}, {}, entry_ch);
+	auto program_ms = gluon::Program::miss(entry_ms);
+	auto program_rg = gluon::Program::raygen(entry_rg);
+	auto program_ex = gluon::Program::exception(entry_ex);
+	auto program_hg = gluon::Program::hitgroup(entry_is, entry_ah, entry_ch);
+	auto program_cg = gluon::Program::callables(entry_dc, entry_cc);
+	auto program_ch = gluon::Program::hitgroup({}, {}, entry_ch);
 
 	OptixBuiltinISOptions builtin_IS_options = {};
 	builtin_IS_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
 	auto builtin_is = context->get_builtin_IS_entry(builtin_IS_options, pipeline_compile_options);
-	auto program_bi = pt::Program::hitgroup(builtin_is, {}, entry_ch);
+	auto program_bi = gluon::Program::hitgroup(builtin_is, {}, entry_ch);
 
 	assert(builtin_is.module);
 	assert(program_rg != nullptr);
@@ -89,19 +89,19 @@ void test_pipeline()
 	assert(program_ch != nullptr);
 	assert(program_bi != nullptr);
 
-	ns::Array<LaunchParams>			launch_params(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		raygen_record(allocator, 1);
-	ns::Array<pt::SbtRecord<>>		miss_record(allocator, 1);
+	ns::Array<LaunchParams>				launch_params(allocator, 1);
+	ns::Array<gluon::SbtRecord<>>		raygen_record(allocator, 1);
+	ns::Array<gluon::SbtRecord<>>		miss_record(allocator, 1);
 
 	OptixShaderBindingTable sbt = {};
 	sbt.raygenRecord = CUdeviceptr(raygen_record.data());
 	sbt.missRecordBase = CUdeviceptr(miss_record.data());
-	sbt.missRecordStrideInBytes = sizeof(pt::SbtRecord<>);
+	sbt.missRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
 	sbt.missRecordCount = 1;
 
-	stream.memcpy<void>(miss_record.data(), program_ms->header().storage, sizeof(pt::SbtRecord<>));
-	stream.memcpy<void>(raygen_record.data(), program_rg->header().storage, sizeof(pt::SbtRecord<>));
+	stream.memcpy<void>(miss_record.data(), program_ms->header().storage, sizeof(gluon::SbtRecord<>));
+	stream.memcpy<void>(raygen_record.data(), program_rg->header().storage, sizeof(gluon::SbtRecord<>));
 
-	pt::Pipeline pipeline = pt::Pipeline(context, { program_rg, program_ch, program_ms, program_bi }, pipeline_compile_options);
+	gluon::Pipeline pipeline = gluon::Pipeline(context, { program_rg, program_ch, program_ms, program_bi }, pipeline_compile_options);
 	pipeline.launch<LaunchParams>(stream, launch_params, sbt, 10, 1).sync();
 }

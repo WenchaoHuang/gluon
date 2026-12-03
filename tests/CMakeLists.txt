@@ -22,7 +22,7 @@
 cmake_minimum_required(VERSION 3.27)
 
 # Target / Object name
-set(TARGET_NAME photon-tests)
+set(TARGET_NAME gluon-tests)
 set(OBJECT_NAME ${TARGET_NAME}-optix)
 
 # Source files
@@ -69,8 +69,8 @@ foreach(OPTIX_SOURCE ${OPTIX_SOURCES})
 endforeach()
 
 # Link directories
-target_link_libraries(${TARGET_NAME} PRIVATE Photon::photon)
-target_link_libraries(${OBJECT_NAME} PRIVATE Photon::photon)
+target_link_libraries(${TARGET_NAME} PRIVATE Gluon::gluon)
+target_link_libraries(${OBJECT_NAME} PRIVATE Gluon::gluon)
 
 # Make the generated header directory available for #include
 target_include_directories(${TARGET_NAME} PRIVATE ${GENERATED_HEADERS_DIR})

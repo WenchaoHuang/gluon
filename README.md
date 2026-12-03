@@ -1,16 +1,16 @@
-# Photon: Modern C++20 Bindings for NVIDIA OptiX
+# Gluon: Modern C++20 Bindings for NVIDIA OptiX
 
-[![License](https://img.shields.io/github/license/WenchaoHuang/Photon)](LICENSE)
-[![Commit Activity](https://img.shields.io/github/commit-activity/y/WenchaoHuang/Photon/main)](https://github.com/WenchaoHuang/Photon/commits/main)
+[![License](https://img.shields.io/github/license/WenchaoHuang/Gluon)](LICENSE)
+[![Commit Activity](https://img.shields.io/github/commit-activity/y/WenchaoHuang/Gluon/main)](https://github.com/WenchaoHuang/Gluon/commits/main)
 
 > [!WARNING]
-> Photon is under active development. The API is not yet stable, and breaking changes may be introduced while the design is refined.
+> Gluon is under active development. The API is not yet stable, and breaking changes may be introduced while the design is refined.
 
 ## Overview
 
-Photon is a C++20 wrapper around NVIDIA OptiX. It provides RAII-managed OptiX objects, typed geometry build inputs, acceleration-structure helpers, pipeline construction, shader binding table records, and denoiser integration.
+Gluon is a C++20 wrapper around NVIDIA OptiX. It provides RAII-managed OptiX objects, typed geometry build inputs, acceleration-structure helpers, pipeline construction, shader binding table records, and denoiser integration.
 
-Photon builds on [Nucleus](https://github.com/WenchaoHuang/Nucleus) for CUDA devices, streams, allocators, arrays, images, and device spans. The public namespace is `pt`; Nucleus uses `ns`.
+Gluon builds on [Nucleus](https://github.com/WenchaoHuang/Nucleus) for CUDA devices, streams, allocators, arrays, images, and device spans. The public namespace is `gluon`; Nucleus uses `ns`.
 
 ## Features
 
@@ -35,26 +35,26 @@ Photon builds on [Nucleus](https://github.com/WenchaoHuang/Nucleus) for CUDA dev
 - A C++20 compiler supported by the installed CUDA Toolkit
 - Nucleus available as a CMake target named `nucleus`
 
-OptiX feature availability follows the SDK version used to compile Photon. Curves require OptiX 7.1 or newer, and sphere primitives require OptiX 7.5 or newer.
+OptiX feature availability follows the SDK version used to compile Gluon. Curves require OptiX 7.1 or newer, and sphere primitives require OptiX 7.5 or newer.
 
 ## Getting Started
 
-Create a workspace containing Nucleus and Photon, and clone Photon together with its OptiX header submodule:
+Create a workspace containing Nucleus and Gluon, and clone Gluon together with its OptiX header submodule:
 
 ```bash
-mkdir photon-workspace
-cd photon-workspace
+mkdir gluon-workspace
+cd gluon-workspace
 git clone https://github.com/WenchaoHuang/Nucleus.git
-git clone --recurse-submodules https://github.com/WenchaoHuang/Photon.git
+git clone --recurse-submodules https://github.com/WenchaoHuang/Gluon.git
 ```
 
-Photon currently expects Nucleus to be added to the same CMake build before Photon. A minimal parent project can use the following layout:
+Gluon currently expects Nucleus to be added to the same CMake build before Gluon. A minimal parent project can use the following layout:
 
 ```text
 workspace/
 ├── CMakeLists.txt
 ├── Nucleus/
-└── Photon/
+└── Gluon/
 ```
 
 ```cmake
@@ -62,10 +62,10 @@ cmake_minimum_required(VERSION 3.18)
 project(MyRayTracer LANGUAGES CXX CUDA)
 
 add_subdirectory(Nucleus)
-add_subdirectory(Photon)
+add_subdirectory(Gluon)
 
 add_executable(my_ray_tracer main.cpp)
-target_link_libraries(my_ray_tracer PRIVATE Photon::photon)
+target_link_libraries(my_ray_tracer PRIVATE Gluon::gluon)
 ```
 
 Configure and build the parent project:
@@ -75,24 +75,24 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
-The OptiX include directory defaults to `Photon/deps/optix-dev/include`. Override it when using another SDK location:
+The OptiX include directory defaults to `Gluon/deps/optix-dev/include`. Override it when using another SDK location:
 
 ```bash
 cmake -S . -B build -DOPTIX_INCLUDE=/path/to/OptiX/include
 ```
 
-Photon provides these CMake options:
+Gluon provides these CMake options:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `PHOTON_BUILD_SHARED_LIB` | `ON` | Build Photon as a shared library |
-| `PHOTON_BUILD_EXAMPLES` | `OFF` | Build the example applications |
-| `PHOTON_BUILD_TESTS` | `OFF` | Build the test executable |
+| `GLUON_BUILD_SHARED_LIB` | `ON` | Build Gluon as a shared library |
+| `GLUON_BUILD_EXAMPLES` | `OFF` | Build the example applications |
+| `GLUON_BUILD_TESTS` | `OFF` | Build the test executable |
 
-The library currently targets CUDA architecture `75`. A parent project can override it after adding Photon:
+The library currently targets CUDA architecture `75`. A parent project can override it after adding Gluon:
 
 ```cmake
-set_property(TARGET photon PROPERTY CUDA_ARCHITECTURES 86)
+set_property(TARGET gluon PROPERTY CUDA_ARCHITECTURES 86)
 ```
 
 ## Basic Usage
@@ -103,11 +103,11 @@ The following fragment matches the current module and program-group API. `ray_tr
 
 ```cpp
 #include <nucleus/runtime.h>
-#include <photon/device_context.h>
-#include <photon/pipeline.h>
+#include <gluon/device_context.h>
+#include <gluon/pipeline.h>
 
 auto device = ns::Runtime::device(0);
-auto context = pt::DeviceContext::create(device);
+auto context = gluon::DeviceContext::create(device);
 auto allocator = device->default_allocator();
 auto& stream = device->default_stream();
 
@@ -117,11 +117,11 @@ pipeline_compile_options.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_AL
 
 auto module = context->create_module(ray_tracing_optixir, pipeline_compile_options);
 
-auto raygen = pt::Program::raygen(module->entry("__raygen__main"));
-auto miss = pt::Program::miss(module->entry("__miss__main"));
-auto hit = pt::Program::hitgroup({}, {}, module->entry("__closesthit__main"));
+auto raygen = gluon::Program::raygen(module->entry("__raygen__main"));
+auto miss = gluon::Program::miss(module->entry("__miss__main"));
+auto hit = gluon::Program::hitgroup({}, {}, module->entry("__closesthit__main"));
 
-pt::Pipeline pipeline(context, {raygen, hit, miss}, pipeline_compile_options);
+gluon::Pipeline pipeline(context, {raygen, hit, miss}, pipeline_compile_options);
 ```
 
 ### Typed triangle build input
@@ -130,36 +130,36 @@ Typed setters infer the OptiX format, element count, and stride from the device-
 
 ```cpp
 #include <nucleus/array_1d.h>
-#include <photon/accel_struct.h>
-#include <photon/build_inputs.h>
+#include <gluon/accel_struct.h>
+#include <gluon/build_inputs.h>
 
 ns::Array<float3> vertices(allocator, vertex_count);
 ns::Array<unsigned int> indices(allocator, index_count);
 
-pt::BuildInputTriangles build_input;
+gluon::BuildInputTriangles build_input;
 build_input.set_vertex_buffer(vertices.span());
 build_input.set_index_buffer(indices.span());
 
-pt::AccelStructTriangle gas(context);
+gluon::AccelStructTriangle gas(context);
 gas.build(stream, allocator, {build_input}, {});
 ```
 
-For scalar triangle indices, the element count must be divisible by three. Photon groups the values into index triplets and selects the matching OptiX index format. Signed and unsigned integer storage is accepted intentionally; signed values keep their bit pattern and are interpreted through the corresponding unsigned OptiX format.
+For scalar triangle indices, the element count must be divisible by three. Gluon groups the values into index triplets and selects the matching OptiX index format. Signed and unsigned integer storage is accepted intentionally; signed values keep their bit pattern and are interpreted through the corresponding unsigned OptiX format.
 
 The same typed pattern is available for the other primitive families:
 
 ```cpp
-pt::BuildInputSpheres spheres;
+gluon::BuildInputSpheres spheres;
 spheres.set_vertex_buffer(center_buffer.span());
 spheres.set_radius_buffer(radius_buffer.span());
 
-pt::BuildInputCurves curves;
+gluon::BuildInputCurves curves;
 curves.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
 curves.set_vertex_buffer(control_point_buffer.span());
 curves.set_width_buffer(width_buffer.span());
 curves.set_index_buffer(segment_index_buffer.span());
 
-pt::BuildInputAabbs custom_primitives;
+gluon::BuildInputAabbs custom_primitives;
 custom_primitives.set_aabb_buffer(aabb_buffer.span());
 ```
 
@@ -173,10 +173,10 @@ const dev::Span<const ns::byte> motion_vertex_buffers[] = {
     ns::as_bytes(vertex_buffer_1.span()),
 };
 
-pt::BuildInputTriangles build_input;
+gluon::BuildInputTriangles build_input;
 build_input.set_vertex_buffers(
     motion_vertex_buffers,
-    pt::VertexFormat::Float3,
+    gluon::VertexFormat::Float3,
     vertex_count,
     vertex_stride_in_bytes);
 ```
@@ -229,8 +229,8 @@ The example CMake targets compile `.cu` files as OptiX IR and convert the genera
 
 ## Project Status
 
-Photon currently exposes the core building blocks needed by the included examples, but it is not yet a stable or complete high-level rendering framework. BuildInput validation, API consistency, and internal implementation reuse are still being refined.
+Gluon currently exposes the core building blocks needed by the included examples, but it is not yet a stable or complete high-level rendering framework. BuildInput validation, API consistency, and internal implementation reuse are still being refined.
 
 ## License
 
-Photon is distributed under the terms of the [MIT License](LICENSE).
+Gluon is distributed under the terms of the [MIT License](LICENSE).
