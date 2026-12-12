@@ -21,8 +21,8 @@
  */
 
 #include "denoiser_impl.h"
-#include <nucleus/Logger.h>
-#include <nucleus/Stream.h>
+#include <nucleus/logger.h>
+#include <nucleus/stream.h>
 #include <optix_stubs.h>
 
 GLUON_USING_NAMESPACE

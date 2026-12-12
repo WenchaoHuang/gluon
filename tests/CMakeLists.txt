@@ -84,6 +84,14 @@ if(MSVC)
 	add_dummy_cpp(${OBJECT_NAME})
 endif()
 
+# Add test
+add_test(NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})
+if(WIN32)
+	get_filename_component(cuda_bin_dir "${CMAKE_CUDA_COMPILER}" DIRECTORY)
+	set_tests_properties(${TARGET_NAME} PROPERTIES ENVIRONMENT_MODIFICATION
+		"PATH=path_list_prepend:${cuda_bin_dir};PATH=path_list_prepend:$<TARGET_FILE_DIR:Gluon::gluon>;PATH=path_list_prepend:$<TARGET_FILE_DIR:Nucleus::nucleus>")
+endif()
+
 # CUDA-Specific Properties
 set_target_properties(${OBJECT_NAME} PROPERTIES
 	CUDA_RESOLVE_DEVICE_SYMBOLS ON

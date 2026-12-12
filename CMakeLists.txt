@@ -100,7 +100,7 @@ endif()
 add_library(Gluon::gluon ALIAS ${TARGET_NAME})
 
 # Link directories
-target_link_libraries(${TARGET_NAME} PUBLIC nucleus)
+target_link_libraries(${TARGET_NAME} PUBLIC Nucleus::nucleus)
 
 # Include directories
 target_include_directories(${TARGET_NAME} PUBLIC ${OPTIX_INCLUDE})
@@ -130,6 +130,7 @@ source_group("Source Files" FILES ${CMAKE_CURRENT_SOURCE_DIR}/src/device_context
 
 # Optional: Add tests if enabled
 if(GLUON_BUILD_TESTS)
+	enable_testing()
 	add_subdirectory(tests)
 endif()
 
