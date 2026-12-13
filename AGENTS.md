@@ -15,3 +15,4 @@
    scoped: avoid unrelated reformatting, renaming, or refactoring. When adding
    tests, follow the structure, naming, and fixture patterns of nearby tests.
 
+4. Do not add function input validation to code you write.
