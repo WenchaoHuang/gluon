@@ -24,7 +24,7 @@
 #include "fwd.h"
 #include <optix.h>
 #include <nucleus/vector_types.h>
-#include <nucleus/device_pointer.h>
+#include <nucleus/device_mdspan.h>
 
 namespace GLUON_NAMESPACE
 {
@@ -97,12 +97,13 @@ namespace GLUON_NAMESPACE
 		 *	@param[in]	albedo - Current albedo buffer.
 		 *	@param[in]	normal - Current normal buffer.
 		 *	@param[in]	prev_output - [optional] Previous frame's denoised result. 
-		 *	@param[in]	flow - [optional] 2D motion vectors (XY32F). In the first frame, `flowImg` must be set to zero (no motion).
+		 *	@param[in]	flow - [optional] 2D motion vectors (XY32F). Set all vectors to zero in the first frame.
 		 *	@param[in]	flow_trustworthiness - [optional] Motion vector confidence map (F32), Range 0..1 (low->high trustworthiness). Ignored if data pointer in the image is zero.
 		 *	@param[in]	blend_factor - Field specifies an interpolation weight [0.0-1.0] between the noisy input image.
+		 *	@note		Each row pitch in bytes must fit in the 32-bit OptiX image stride.
 		 */
-		virtual void launch(ns::Stream & stream, dev::Ptr2<Color4f> output, dev::Ptr2<const Color4f> input, dev::Ptr2<const Color4f> albedo, dev::Ptr2<const Color4f> normal,
-							dev::Ptr2<const Color4f> prev_output, dev::Ptr2<const ns::float2> flow, dev::Ptr2<const float> flow_trustworthiness, float blend_factor) = 0;
+		virtual void launch(ns::Stream & stream, dev::Span2D<Color4f> output, dev::Span2D<const Color4f> input, dev::Span2D<const Color4f> albedo, dev::Span2D<const Color4f> normal,
+							dev::Span2D<const Color4f> prev_output, dev::Span2D<const ns::float2> flow, dev::Span2D<const float> flow_trustworthiness, float blend_factor) = 0;
 
 
 		/**
