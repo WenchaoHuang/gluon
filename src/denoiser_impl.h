@@ -50,8 +50,8 @@ namespace GLUON_NAMESPACE
 		virtual std::shared_ptr<class DeviceContext> device_context() override { return device_ctx_; }
 		virtual void next_frame() override { internal_guide_layers_[0].swap(internal_guide_layers_[1]); }
 		virtual void preallocate(ns::AllocPtr allocator, ModelKind mode_kind, unsigned int max_input_width, unsigned int max_input_height) override;
-		virtual void launch(ns::Stream & stream, dev::Ptr2<Color4f> output, dev::Ptr2<const Color4f> input, dev::Ptr2<const Color4f> albedo, dev::Ptr2<const Color4f> normal,
-							dev::Ptr2<const Color4f> prev_output, dev::Ptr2<const ns::float2> flow, dev::Ptr2<const float> flow_trustworthiness, float blend_factor) override;
+		virtual void launch(ns::Stream & stream, dev::Span2D<Color4f> output, dev::Span2D<const Color4f> input, dev::Span2D<const Color4f> albedo, dev::Span2D<const Color4f> normal,
+							dev::Span2D<const Color4f> prev_output, dev::Span2D<const ns::float2> flow, dev::Span2D<const float> flow_trustworthiness, float blend_factor) override;
 
 	protected:
 

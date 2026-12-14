@@ -488,21 +488,21 @@ int main()
 	//	HitGroup SBT data
 	HitGroupData hit_data_triangle = {};
 	hit_data_triangle.material = mat_ground;
-	hit_data_triangle.vertices = dev::Ptr<const float3>(triangle_vertices.data(), triangle_vertices.size());
-	hit_data_triangle.indices = dev::Ptr<const unsigned int>(triangle_indices.data(), triangle_indices.size());
+	hit_data_triangle.vertices = triangle_vertices.cspan();
+	hit_data_triangle.indices = triangle_indices.cspan();
 
 	HitGroupData hit_data_sphere = {};
 	hit_data_sphere.material = mat_sphere;
-	hit_data_sphere.sphere_centers = dev::Ptr<const float3>(sphere_centers.data(), sphere_centers.size());
-	hit_data_sphere.sphere_radii = dev::Ptr<const float>(sphere_radii.data(), sphere_radii.size());
+	hit_data_sphere.sphere_centers = sphere_centers.cspan();
+	hit_data_sphere.sphere_radii = sphere_radii.cspan();
 
 	HitGroupData hit_data_curve = {};
 	hit_data_curve.material = mat_curve;
-	hit_data_curve.curve_control_points = dev::Ptr<const float4>(curve_control_points.data(), curve_control_points.size());
+	hit_data_curve.curve_control_points = curve_control_points.cspan();
 
 	HitGroupData hit_data_aabb = {};
 	hit_data_aabb.material = mat_aabb;
-	hit_data_aabb.aabb_centers = dev::Ptr<const float3>(aabb_centers.data(), aabb_centers.size());
+	hit_data_aabb.aabb_centers = aabb_centers.cspan();
 	hit_data_aabb.aabb_radius = aabb_radius;
 
 	//	Allocate SBT records on device
@@ -572,7 +572,7 @@ int main()
 
 	//	Allocate output image
 	ns::Array<float3> dev_image(allocator, IMAGE_WIDTH * IMAGE_HEIGHT);
-	host_params.image = dev::Ptr<float3>(dev_image.data(), dev_image.size());
+	host_params.image = dev_image.span();
 
 	//	Upload launch params
 	ns::Array<LaunchParams> dev_launch_params(allocator, 1);

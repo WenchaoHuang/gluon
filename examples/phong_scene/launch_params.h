@@ -24,7 +24,7 @@
 #include <optix.h>
 #include <vector_functions.h>
 #include <nucleus/vector_types.h>
-#include <nucleus/device_pointer.h>
+#include <nucleus/device_span.h>
 
 /*********************************************************************************
 *****************************    Material Data    ********************************
@@ -44,7 +44,7 @@ struct Material
 struct LaunchParams
 {
 	//	Image output
-	dev::Ptr<float3>				image;
+	dev::Span<float3>				image;
 	unsigned int					width;
 	unsigned int					height;
 
@@ -72,17 +72,17 @@ struct HitGroupData
 	Material						material;
 
 	//	For triangle geometry: vertex buffer for computing normals
-	dev::Ptr<const float3>			vertices;
-	dev::Ptr<const unsigned int>	indices;
+	dev::Span<const float3>			vertices;
+	dev::Span<const unsigned int>	indices;
 
 	//	For sphere geometry: center + radius arrays
-	dev::Ptr<const float>			sphere_radii;
-	dev::Ptr<const float3>			sphere_centers;
+	dev::Span<const float>			sphere_radii;
+	dev::Span<const float3>			sphere_centers;
 
 	//	For curve geometry: control point buffer
-	dev::Ptr<const float4>			curve_control_points;
+	dev::Span<const float4>			curve_control_points;
 
 	//	For AABB geometry: center positions (custom primitive)
-	dev::Ptr<const float3>			aabb_centers;
+	dev::Span<const float3>			aabb_centers;
 	float							aabb_radius;
 };

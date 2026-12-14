@@ -143,7 +143,8 @@ __RT_KERNEL__ void __raygen__()
 
 	//	Write to output image
 	unsigned int pixel_idx = idx.y * dim.x + idx.x;
-	launch_params.image.data()[pixel_idx] = payload.value;
+	auto image = launch_params.image;
+	image[pixel_idx] = payload.value;
 }
 
 /*********************************************************************************
@@ -173,14 +174,14 @@ __RT_KERNEL__ void __closesthit__triangle()
 	unsigned int prim_idx = optixGetPrimitiveIndex();
 
 	//	Get vertex indices
-	unsigned int i0 = data->indices.data()[prim_idx * 3 + 0];
-	unsigned int i1 = data->indices.data()[prim_idx * 3 + 1];
-	unsigned int i2 = data->indices.data()[prim_idx * 3 + 2];
+	unsigned int i0 = data->indices[prim_idx * 3 + 0];
+	unsigned int i1 = data->indices[prim_idx * 3 + 1];
+	unsigned int i2 = data->indices[prim_idx * 3 + 2];
 
 	//	Get vertex positions
-	float3 v0 = data->vertices.data()[i0];
-	float3 v1 = data->vertices.data()[i1];
-	float3 v2 = data->vertices.data()[i2];
+	float3 v0 = data->vertices[i0];
+	float3 v1 = data->vertices[i1];
+	float3 v2 = data->vertices[i2];
 
 	//	Compute geometric normal
 	float3 e1 = v1 - v0;
@@ -207,7 +208,7 @@ __RT_KERNEL__ void __closesthit__sphere()
 	const HitGroupData * data = reinterpret_cast<const HitGroupData *>(optixGetSbtDataPointer());
 
 	unsigned int prim_idx = optixGetPrimitiveIndex();
-	float3 center = data->sphere_centers.data()[prim_idx];
+	float3 center = data->sphere_centers[prim_idx];
 
 	//	Compute hit point from ray
 	float ray_tmax = optixGetRayTmax();
@@ -270,7 +271,7 @@ __RT_KERNEL__ void __intersection__aabb()
 	const HitGroupData * data = reinterpret_cast<const HitGroupData *>(optixGetSbtDataPointer());
 
 	unsigned int prim_idx = optixGetPrimitiveIndex();
-	float3 center = data->aabb_centers.data()[prim_idx];
+	float3 center = data->aabb_centers[prim_idx];
 	float radius = data->aabb_radius;
 
 	//	Ray-sphere intersection for custom AABB primitive
