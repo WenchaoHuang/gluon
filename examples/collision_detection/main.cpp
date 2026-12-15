@@ -88,8 +88,8 @@ int main()
 	ns::Array<LaunchParams>				dev_launch_params(allocator, 1);
 	ns::Array<ns::float3_16a>			vert_pos(allocator, leaf_pos.size());
 	ns::Array<gluon::Aabb>				aabb_buffer(allocator, leaf_aabb.size());
-	stream.memcpy(aabb_buffer.data(), leaf_aabb.data(), leaf_aabb.size());
-	stream.memcpy(vert_pos.data(), leaf_pos.data(), leaf_pos.size());
+	stream.memcpy(aabb_buffer.span(), leaf_aabb);
+	stream.memcpy(vert_pos.span(), leaf_pos);
 
 	//	accel-struct
 	gluon::AccelStructAabb accel_struct(device_ctx);

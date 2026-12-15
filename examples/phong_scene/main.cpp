@@ -468,7 +468,7 @@ int main()
 
 	//	Upload instances to device
 	ns::Array<OptixInstance> dev_instances(allocator, instances.size());
-	stream.memcpy(dev_instances.data(), instances.data(), instances.size());
+	stream.memcpy(dev_instances.span(), instances);
 
 	//	Build IAS
 	gluon::InstAccelStruct ias(device_ctx);
@@ -525,7 +525,7 @@ int main()
 	memcpy(&hit_records[3].header, &prog_hit_aabb->header(), sizeof(gluon::SbtHeader));
 	hit_records[3].data = hit_data_aabb;
 
-	stream.memcpy(dev_hit_records.data(), hit_records, 4);
+	stream.memcpy(dev_hit_records.span(), hit_records);
 
 	//	Fill SBT struct
 	OptixShaderBindingTable sbt = {};
@@ -590,7 +590,7 @@ int main()
 	//	========================================================================
 
 	std::vector<float3> host_image(IMAGE_WIDTH * IMAGE_HEIGHT);
-	stream.memcpy(host_image.data(), dev_image.data(), dev_image.size()).sync();
+	stream.memcpy(host_image, dev_image.cspan()).sync();
 
 #ifdef _MSC_VER
 	auto preview_image = make_preview_image(host_image.data(), IMAGE_WIDTH, IMAGE_HEIGHT);
