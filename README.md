@@ -12,6 +12,10 @@ Gluon is a C++20 wrapper around NVIDIA OptiX. It provides RAII-managed OptiX obj
 
 Gluon builds on [Nucleus](https://github.com/WenchaoHuang/Nucleus) for CUDA devices, streams, allocators, arrays, images, and device spans. The public namespace is `gluon`; Nucleus uses `ns`.
 
+[![A glowing violet coil connects a cyan quark to an amber quark](docs/images/gluon_exchange.jpg)](#gluon-exchange)
+
+[Render Gluon Exchange](#gluon-exchange) · [OptiX shaders](examples/gluon_exchange/exchange.cu) · [CUDA display pass](examples/gluon_exchange/develop.cu)
+
 ## Features
 
 - RAII-managed OptiX device contexts, modules, program groups, pipelines, and acceleration structures
@@ -61,6 +65,7 @@ workspace/
 cmake_minimum_required(VERSION 3.18)
 project(MyRayTracer LANGUAGES CXX CUDA)
 
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 add_subdirectory(Nucleus)
 add_subdirectory(Gluon)
 
@@ -222,10 +227,33 @@ The returned host pointers remain valid only while the source BuildInput is aliv
 
 ## Examples
 
+### Gluon Exchange
+
+[Gluon Exchange](examples/gluon_exchange/main.cpp) animates a pulse moving between two quarks. The luminous coil is a stylized way to depict the exchange. Its shape and colors are artistic choices.
+
+The example builds two acceleration structures once, one for spheres and one for quadratic B-splines. Instance offsets select their hit records. Rays collect light through overlapping strands and stop at a quark. CUDA then adds depth-tested sparks, bloom and tone mapping on the same Nucleus stream.
+
+From the parent workspace above, build the example with OptiX 7.5 or newer. The common runtime directory keeps the executable and shared libraries together.
+
+```sh
+cmake -S . -B build -DGLUON_BUILD_EXAMPLES=ON
+cmake --build build --config Release --target gluon_exchange
+```
+
+On Windows with Visual Studio, run `build\bin\Release\gluon_exchange.exe` for the live preview. Press **Space** to pause or resume and **Esc** to quit. Pass a frame number on any platform to write `gluon_exchange.ppm` in the current directory. Frame `0` reproduces the preview above and frame `60` shows the scene two seconds later. Without arguments, non-Windows builds write frame zero.
+
+The `--render` option streams a 12-second loop as 360 raw BGRA frames. Run this in **Command Prompt** from the workspace to encode the animation with FFmpeg.
+
+```bat
+build\bin\Release\gluon_exchange.exe --render | ffmpeg -f rawvideo -pix_fmt bgra -s 1536x768 -r 30 -i pipe:0 -c:v libx264 -crf 15 -pix_fmt yuv420p gluon_exchange.mp4
+```
+
+### Other examples
+
 - `examples/phong_scene` builds one scene containing triangle, sphere, curve, and custom-AABB GAS objects, assembles an IAS and SBT, launches a shading pipeline, and displays or writes the result.
 - `examples/collision_detection` builds a large custom-primitive GAS and runs an OptiX collision-counting pipeline.
 
-The example CMake targets compile `.cu` files as OptiX IR and convert the generated data into headers with `bin2c`.
+The example CMake targets compile ray programs as OptiX IR and convert the generated data into headers with `bin2c`.
 
 ## Project Status
 
