@@ -106,8 +106,8 @@ static void build_triangle_gas(gluon::AccelStructTriangle & accel_struct,
 
 	vertex_buffer = ns::Array<float3>(allocator, vertices.size());
 	index_buffer = ns::Array<unsigned int>(allocator, indices.size());
-	stream.memcpy(vertex_buffer.data(), vertices.data(), vertices.size());
-	stream.memcpy(index_buffer.data(), indices.data(), indices.size());
+	stream.copy(vertex_buffer.data(), vertices.data(), vertices.size());
+	stream.copy(index_buffer.data(), indices.data(), indices.size());
 
 	gluon::BuildInputTriangles build_input;
 	build_input.set_index_buffer(index_buffer.span());
@@ -135,8 +135,8 @@ static void build_sphere_gas(gluon::AccelStructSphere & accel_struct,
 
 	center_buffer = ns::Array<float3>(allocator, centers.size());
 	radius_buffer = ns::Array<float>(allocator, radii.size());
-	stream.memcpy(center_buffer.data(), centers.data(), centers.size());
-	stream.memcpy(radius_buffer.data(), radii.data(), radii.size());
+	stream.copy(center_buffer.data(), centers.data(), centers.size());
+	stream.copy(radius_buffer.data(), radii.data(), radii.size());
 
 	gluon::BuildInputSpheres buildInput;
 	buildInput.set_vertex_buffer(center_buffer.span());
@@ -175,9 +175,9 @@ static void build_curve_gas(gluon::AccelStructCurve & accelStruct,
 	curve_width_buffer = ns::Array<float>(allocator, widths.size());
 	control_point_buffer = ns::Array<float4>(allocator, control_points.size());
 	curve_index_buffer = ns::Array<unsigned int>(allocator, segment_indices.size());
-	stream.memcpy(control_point_buffer.data(), control_points.data(), control_points.size());
-	stream.memcpy(curve_index_buffer.data(), segment_indices.data(), segment_indices.size());
-	stream.memcpy(curve_width_buffer.data(), widths.data(), widths.size());
+	stream.copy(control_point_buffer.data(), control_points.data(), control_points.size());
+	stream.copy(curve_index_buffer.data(), segment_indices.data(), segment_indices.size());
+	stream.copy(curve_width_buffer.data(), widths.data(), widths.size());
 
 	gluon::BuildInputCurves build_input;
 	build_input.set_endcap_flags(OPTIX_CURVE_ENDCAP_DEFAULT);
@@ -222,8 +222,8 @@ static void build_aabb_gas(gluon::AccelStructAabb & accelStruct,
 
 	aabb_buffer = ns::Array<gluon::Aabb>(allocator, aabbs.size());
 	aabb_center_buffer = ns::Array<float3>(allocator, centers.size());
-	stream.memcpy(aabb_buffer.data(), aabbs.data(), aabbs.size());
-	stream.memcpy(aabb_center_buffer.data(), centers.data(), centers.size());
+	stream.copy(aabb_buffer.data(), aabbs.data(), aabbs.size());
+	stream.copy(aabb_center_buffer.data(), centers.data(), centers.size());
 
 	gluon::BuildInputAabbs build_input;
 	build_input.set_aabb_buffer(aabb_buffer.span());
@@ -468,7 +468,7 @@ int main()
 
 	//	Upload instances to device
 	ns::Array<OptixInstance> dev_instances(allocator, instances.size());
-	stream.memcpy(dev_instances.span(), instances);
+	stream.copy(dev_instances.span(), instances);
 
 	//	Build IAS
 	gluon::InstAccelStruct ias(device_ctx);
@@ -511,8 +511,8 @@ int main()
 	ns::Array<gluon::SbtRecord<HitGroupData>>	dev_hit_records(allocator, 4);
 
 	//	Upload raygen & miss SBT headers
-	stream.memcpy(&dev_raygen_record.data()->header, &prog_raygen->header(), 1);
-	stream.memcpy(&dev_miss_record.data()->header, &prog_miss->header(), 1);
+	stream.copy(&dev_raygen_record.data()->header, &prog_raygen->header(), 1);
+	stream.copy(&dev_miss_record.data()->header, &prog_miss->header(), 1);
 
 	//	Upload hitgroup SBT records
 	gluon::SbtRecord<HitGroupData> hit_records[4];
@@ -525,7 +525,7 @@ int main()
 	memcpy(&hit_records[3].header, &prog_hit_aabb->header(), sizeof(gluon::SbtHeader));
 	hit_records[3].data = hit_data_aabb;
 
-	stream.memcpy(dev_hit_records.span(), hit_records);
+	stream.copy(dev_hit_records.span(), hit_records);
 
 	//	Fill SBT struct
 	OptixShaderBindingTable sbt = {};
@@ -576,7 +576,7 @@ int main()
 
 	//	Upload launch params
 	ns::Array<LaunchParams> dev_launch_params(allocator, 1);
-	stream.memcpy(dev_launch_params.data(), &host_params, 1);
+	stream.copy(dev_launch_params.data(), &host_params, 1);
 
 	//	========================================================================
 	//	Launch
@@ -590,7 +590,7 @@ int main()
 	//	========================================================================
 
 	std::vector<float3> host_image(IMAGE_WIDTH * IMAGE_HEIGHT);
-	stream.memcpy(host_image, dev_image.cspan()).sync();
+	stream.copy(host_image, dev_image.cspan()).sync();
 
 #ifdef _MSC_VER
 	auto preview_image = make_preview_image(host_image.data(), IMAGE_WIDTH, IMAGE_HEIGHT);

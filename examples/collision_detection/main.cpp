@@ -88,8 +88,8 @@ int main()
 	ns::Array<LaunchParams>				dev_launch_params(allocator, 1);
 	ns::Array<ns::float3_16a>			vert_pos(allocator, leaf_pos.size());
 	ns::Array<gluon::Aabb>				aabb_buffer(allocator, leaf_aabb.size());
-	stream.memcpy(aabb_buffer.span(), leaf_aabb);
-	stream.memcpy(vert_pos.span(), leaf_pos);
+	stream.copy(aabb_buffer.span(), leaf_aabb);
+	stream.copy(vert_pos.span(), leaf_pos);
 
 	//	accel-struct
 	gluon::AccelStructAabb accel_struct(device_ctx);
@@ -108,10 +108,10 @@ int main()
 	host_launch_params.traversable = accel_struct.handle();
 
 	//	Upload data
-	stream.memcpy(dev_launch_params.data(), &host_launch_params,  1);
-	stream.memcpy(&dev_miss_record.data()->header, &miss_prog->header(), 1);
-	stream.memcpy(&dev_raygen_record.data()->header, &raygen_prog->header(), 1);
-	stream.memcpy(&dev_hit_record.data()->header, &intersection_prog->header(), 1);
+	stream.copy(dev_launch_params.data(), &host_launch_params,  1);
+	stream.copy(&dev_miss_record.data()->header, &miss_prog->header(), 1);
+	stream.copy(&dev_raygen_record.data()->header, &raygen_prog->header(), 1);
+	stream.copy(&dev_hit_record.data()->header, &intersection_prog->header(), 1);
 
 	//	SBT
 	OptixShaderBindingTable sbt = {};
@@ -136,7 +136,7 @@ int main()
 
 	//	Download data
 	int host_count = 0;
-	stream.memcpy(&host_count, dev_count.data(), dev_count.size()).sync();
+	stream.copy(&host_count, dev_count.data(), dev_count.size()).sync();
 
 	//	Print result
 	float guess = 2.0f / 3.0f * 3.14159f * (count * radius) * (count * radius) * radius;

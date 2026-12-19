@@ -99,8 +99,8 @@ void test_pipeline()
 	sbt.missRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
 	sbt.missRecordCount = 1;
 
-	stream.memcpy<void>(miss_record.data(), program_ms->header().storage, sizeof(gluon::SbtRecord<>));
-	stream.memcpy<void>(raygen_record.data(), program_rg->header().storage, sizeof(gluon::SbtRecord<>));
+	stream.memcpy(miss_record.data(), program_ms->header().storage, sizeof(gluon::SbtRecord<>));
+	stream.memcpy(raygen_record.data(), program_rg->header().storage, sizeof(gluon::SbtRecord<>));
 
 	gluon::Pipeline pipeline = gluon::Pipeline(context, { program_rg, program_ch, program_ms, program_bi }, pipeline_compile_options);
 	pipeline.launch<LaunchParams>(stream, launch_params, sbt, 10, 1).sync();
