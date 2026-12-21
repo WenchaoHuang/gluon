@@ -1,4 +1,4 @@
-/**
+﻿/**
  *	Copyright (c) 2025 Wenchao Huang <physhuangwenchao@gmail.com>
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -80,6 +80,7 @@ void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, const std::
 		throw err;
 	}
 
+	num_sbt_records_ = count_sbt_records(build_inputs);
 	header_size_ = build_options.header_size;
 	build_options_ = optix_build_options;
 }
@@ -103,6 +104,8 @@ void AccelStruct::rebuild(ns::Stream & stream, const std::vector<OptixBuildInput
 
 			throw err;
 		}
+
+		num_sbt_records_ = count_sbt_records(build_inputs);
 	}
 }
 
@@ -130,4 +133,41 @@ void AccelStruct::refit(ns::Stream & stream, const std::vector<OptixBuildInput> 
 	{
 		NS_WARNING_LOG("Acceleration structure is non-updatable!");
 	}
+}
+
+
+unsigned int AccelStruct::count_sbt_records(const std::vector<OptixBuildInput> & build_inputs)
+{
+	unsigned int count = 0;
+
+	for (const auto & input : build_inputs)
+	{
+		switch (input.type)
+		{
+			case OPTIX_BUILD_INPUT_TYPE_TRIANGLES:
+				count += input.triangleArray.numSbtRecords;
+				break;
+			case OPTIX_BUILD_INPUT_TYPE_CUSTOM_PRIMITIVES:
+			#if OPTIX_VERSION >= 70100
+				count += input.customPrimitiveArray.numSbtRecords;
+			#else
+				count += input.aabbArray.numSbtRecords;
+			#endif
+				break;
+			#if OPTIX_VERSION >= 70100
+			case OPTIX_BUILD_INPUT_TYPE_CURVES:
+				//	All primitives in a curve build input share one SBT record.
+				++count;
+				break;
+			#endif
+			#if OPTIX_VERSION >= 70500
+			case OPTIX_BUILD_INPUT_TYPE_SPHERES:
+				count += input.sphereArray.numSbtRecords;
+				break;
+			#endif
+			default:
+				break;
+		}
+	}
+	return count;
 }

@@ -126,10 +126,10 @@ namespace GLUON_NAMESPACE
 
 	protected:
 
-		//	Internal build helper called by each concrete subclass build() method.
+		//!	Internal build helper called by each concrete subclass build() method.
 		GLUON_API void build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & build_inputs, BuildOptions build_options);
 
-		//	Rebuilds the acceleration structure in-place using the last build inputs.
+		//!	Rebuilds the acceleration structure in-place using the last build inputs.
 		GLUON_API void rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
 
 		/**
@@ -138,11 +138,15 @@ namespace GLUON_NAMESPACE
 		 */
 		GLUON_API void refit(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
 
+		//!	@brief		Counts the total number of SBT records declared by all build inputs.
+		static unsigned int count_sbt_records(const std::vector<OptixBuildInput> & build_inputs);
+
 		size_t											header_size_;
 		ns::Array<ns::byte>								tmp_buffer_;
 		ns::Array<ns::byte>								output_buffer_;
 		OptixTraversableHandle							traversable_;
 		OptixAccelBuildOptions							build_options_;
+		unsigned int									num_sbt_records_ = 0;
 		std::vector<OptixBuildInput>					cached_build_inputs_;
 		const std::shared_ptr<class DeviceContext>		device_ctx_;
 	};
@@ -151,14 +155,17 @@ namespace GLUON_NAMESPACE
 	***************************    GeomAccelStruct    ****************************
 	*****************************************************************************/
 
-	//	Base class for geometry acceleration structures (GAS).
+	//!	Base class for geometry acceleration structures (GAS).
 	class GeomAccelStruct : public AccelStruct
 	{
 
 	public:
 
-		//	Construct with the device context that owns this GAS.
+		//!	Construct with the device context that owns this GAS.
 		explicit GeomAccelStruct(std::shared_ptr<class DeviceContext> device_ctx) : AccelStruct(std::move(device_ctx)) {}
+
+		//!	Returns the total number of SBT records declared by all GAS build inputs, or zero before build.
+		unsigned int num_sbt_records() const { return num_sbt_records_; }
 	};
 
 	/*****************************************************************************

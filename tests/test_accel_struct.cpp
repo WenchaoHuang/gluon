@@ -47,12 +47,55 @@ void test_accel_struct()
 	assert(inst_accel_struct != nullptr);
 	assert(accel_struct_aabb != nullptr);
 	assert(accel_struct_triangle != nullptr);
+	assert(accel_struct_triangle->num_sbt_records() == 0);
+
+	const ns::float3 points[] = { { 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 } };
+	ns::Array<ns::float3> vertices(allocator, 3);
+	ns::Array<unsigned int> offsets(allocator, 3);
+	stream.copy(vertices.span(), points).memset(offsets.span(), 0);
+
+	//	Only slot zero is used, but both inputs contribute all their declared records.
+	gluon::BuildInputTriangles first, second;
+	first.set_vertex_buffer(vertices.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
+	second = first;
+	second.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 3);
+	gluon::AccelStruct::BuildOptions options = {};
+	options.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE;
+	accel_struct_triangle->build(stream, allocator, { first, second }, options);
+	assert(accel_struct_triangle->num_sbt_records() == 5);
+	accel_struct_triangle->rebuild(stream, { first, first });
+	assert(accel_struct_triangle->num_sbt_records() == 4);
+	accel_struct_triangle->refit(stream);
+	assert(accel_struct_triangle->num_sbt_records() == 4);
+
+	const OptixAabb bounds[] = { { 0, 0, 0, 1, 1, 1 } };
+	ns::Array<OptixAabb> aabbs(allocator, 1);
+	stream.copy(aabbs.span(), bounds);
+	gluon::BuildInputAabbs custom;
+	custom.set_aabb_buffer(aabbs.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
+	accel_struct_aabb->build(stream, allocator, { custom }, {});
+	assert(accel_struct_aabb->num_sbt_records() == 2);
+
 #if OPTIX_VERSION >= 70100
 	auto accel_struct_curve = std::make_unique<gluon::AccelStructCurve>(device_ctx);
 	assert(accel_struct_curve != nullptr);
+	const float sizes[] = { 0.1f, 0.1f, 0.1f };
+	ns::Array<float> radii(allocator, 3);
+	stream.copy(radii.span(), sizes);
+	gluon::BuildInputCurves curves;
+	curves.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
+	curves.set_vertex_buffers(vertices.cspan()).set_width_buffer(radii.cspan()).set_index_buffer(offsets.cspan());
+	accel_struct_curve->build(stream, allocator, { curves, curves }, {});
+	assert(accel_struct_curve->num_sbt_records() == 2);
 #endif
 #if OPTIX_VERSION >= 70500
 	auto accel_struct_sphere = std::make_unique<gluon::AccelStructSphere>(device_ctx);
 	assert(accel_struct_sphere != nullptr);
+	gluon::BuildInputSpheres spheres;
+	spheres.set_vertex_buffer(vertices.cspan()).set_radius_buffer(radii.cspan());
+	spheres.set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
+	accel_struct_sphere->build(stream, allocator, { spheres }, {});
+	assert(accel_struct_sphere->num_sbt_records() == 2);
 #endif
+	stream.sync();
 }
