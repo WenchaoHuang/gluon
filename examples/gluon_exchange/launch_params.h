@@ -23,7 +23,7 @@
 
 #include <optix.h>
 #include <vector_types.h>
-#include <nucleus/device_span.h>
+#include <nucleus/dev_span.h>
 #include <cmath>
 
 constexpr int width = 1536, height = 768;

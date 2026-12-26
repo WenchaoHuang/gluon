@@ -24,7 +24,7 @@
 #include "fwd.h"
 #include "sbt_record.h"
 #include <nucleus/span.h>
-#include <nucleus/device_span.h>
+#include <nucleus/dev_span.h>
 #include <optix.h>
 #include <string>
 

@@ -22,7 +22,7 @@
 #pragma once
 
 #include <optix.h>
-#include <nucleus/device_span.h>
+#include <nucleus/dev_span.h>
 #include <nucleus/vector_types.h>
 
 

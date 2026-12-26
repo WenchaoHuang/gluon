@@ -30,7 +30,7 @@
 #include <nucleus/stream.h>
 #include <nucleus/device.h>
 #include <nucleus/runtime.h>
-#include <nucleus/device_span.h>
+#include <nucleus/dev_span.h>
 
 #include <gluon/pipeline.h>
 #include <gluon/sbt_record.h>

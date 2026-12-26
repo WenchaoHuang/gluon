@@ -25,7 +25,7 @@
 #include "build_inputs.h"
 #include <nucleus/span.h>
 #include <nucleus/array.h>
-#include <nucleus/device_span.h>
+#include <nucleus/dev_span.h>
 #include <nucleus/vector_types.h>
 #include <optix.h>
 

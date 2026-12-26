@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <type_traits>
 #include <nucleus/span.h>
-#include <nucleus/device_span.h>
+#include <nucleus/dev_span.h>
 #include <nucleus/vector_traits.h>
 
 namespace GLUON_NAMESPACE

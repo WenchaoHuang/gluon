@@ -24,7 +24,7 @@
 #include "fwd.h"
 #include <optix.h>
 #include <nucleus/vector_types.h>
-#include <nucleus/device_mdspan.h>
+#include <nucleus/dev_mdspan.h>
 
 namespace GLUON_NAMESPACE
 {

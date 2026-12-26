@@ -24,7 +24,7 @@
 #include <optix.h>
 #include <vector_functions.h>
 #include <nucleus/vector_types.h>
-#include <nucleus/device_span.h>
+#include <nucleus/dev_span.h>
 
 /*********************************************************************************
 *****************************    Material Data    ********************************
