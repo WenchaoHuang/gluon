@@ -27,6 +27,7 @@
 #include <nucleus/array.h>
 #include <nucleus/dev_span.h>
 #include <nucleus/vector_types.h>
+#include <type_traits>
 #include <optix.h>
 
 //	Backward compatibility: OptixBuildInputAabbArray was renamed to
@@ -46,6 +47,11 @@ namespace GLUON_NAMESPACE
 	 * 
 	 *	@details	Manages GPU buffer state and implements `build` / `rebuild` / `refit` logic
 	 *				shared by all concrete subclasses.
+	 *	@note		Rebuild preserves the output allocation and user header. Scratch grows as needed.
+	 *				If the new output would exceed output_capacity(), rebuild throws
+	 *				OPTIX_ERROR_INVALID_OPERATION. Use build() to allocate a larger output buffer.
+	 *	@note		GAS calls without inputs reuse the last successfully submitted inputs.
+	 *				The application owns the GPU buffers referenced by those inputs.
 	 *	
 	 *	A note on compaction (`OPTIX_BUILD_FLAG_ALLOW_COMPACTION`):
 	 *	Compaction would reduce GAS memory footprint by ~30-50% for static geometry,
@@ -89,13 +95,13 @@ namespace GLUON_NAMESPACE
 		//!	Returns the native OptiX traversable handle.
 		OptixTraversableHandle handle() const { return traversable_; }
 
-		//!	Returns the build scratch bytes reported by the last successful build().
+		//!	Returns the build scratch bytes for the last successfully submitted build or rebuild.
 		size_t build_scratch_size() const { return buffer_sizes_.tempSizeInBytes; }
 
-		//!	Returns the OptiX output bytes required by the last successful build(), excluding the user header.
+		//!	Returns the OptiX output bytes required by the last build or rebuild, excluding the user header.
 		size_t required_output_size() const { return buffer_sizes_.outputSizeInBytes; }
 
-		//!	Returns the refit scratch bytes reported by the last successful build(), or zero if updates were disabled.
+		//!	Returns the refit scratch bytes for the current layout, or zero if updates were disabled.
 		size_t update_scratch_size() const { return buffer_sizes_.tempUpdateSizeInBytes; }
 
 		//!	Returns the allocated output capacity in bytes, excluding the aligned user header.
@@ -139,19 +145,20 @@ namespace GLUON_NAMESPACE
 	protected:
 
 		//!	Internal build helper called by each concrete subclass build() method.
-		GLUON_API void build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & build_inputs, BuildOptions build_options);
+		GLUON_API void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const OptixBuildInput> build_inputs, BuildOptions build_options);
 
-		//!	Rebuilds the acceleration structure in-place using the existing buffers.
-		GLUON_API void rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
+		//!	Rebuilds in-place and returns true if submitted. An empty span reuses the cached GAS inputs.
+		GLUON_API bool rebuild(ns::Stream & stream, ns::Span<const OptixBuildInput> build_inputs);
 
 		/**
 		 *	@brief		Refits the acceleration structure without changing topology.
+		 *	@return		True if the refit was submitted.
 		 *	@warning	Only the device pointers and/or their buffer content may be changed.
 		 */
-		GLUON_API void refit(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
+		GLUON_API bool refit(ns::Stream & stream, ns::Span<const OptixBuildInput> build_inputs);
 
 		//!	@brief		Counts the total number of SBT records declared by all build inputs.
-		static unsigned int count_sbt_records(const std::vector<OptixBuildInput> & build_inputs);
+		static unsigned int count_sbt_records(ns::Span<const OptixBuildInput> build_inputs);
 
 		size_t											header_size_;
 		ns::Array<ns::byte>								tmp_buffer_;
@@ -179,6 +186,94 @@ namespace GLUON_NAMESPACE
 
 		//!	Returns the total number of SBT records declared by all GAS build inputs, or zero before build.
 		unsigned int num_sbt_records() const { return num_sbt_records_; }
+
+	protected:
+
+		//	Native descriptors point into the copied inputs. Commit both vectors together after submission.
+		template<typename Type> void build_geometry(ns::Stream & stream, ns::AllocPtr allocator, std::vector<Type> & cached, ns::Span<const Type> inputs, BuildOptions options)
+		{
+			std::vector<Type> pending(inputs.begin(), inputs.end());
+			auto native = prepare_build_inputs(pending);
+
+			AccelStruct::build(stream, allocator, native, options);
+			cached.swap(pending);
+			cached_build_inputs_.swap(native);
+		}
+
+		template<typename Type> void rebuild_geometry(ns::Stream & stream, std::vector<Type> & cached, ns::Span<const Type> inputs)
+		{
+			if (inputs.empty())
+			{
+				AccelStruct::rebuild(stream, {});
+				return;
+			}
+
+			std::vector<Type> pending(inputs.begin(), inputs.end());
+			auto native = prepare_build_inputs(pending);
+
+			if (AccelStruct::rebuild(stream, native))
+			{
+				cached.swap(pending);
+				cached_build_inputs_.swap(native);
+			}
+		}
+
+		template<typename Type> void refit_geometry(ns::Stream & stream, std::vector<Type> & cached, ns::Span<const Type> inputs)
+		{
+			if (inputs.empty())
+			{
+				AccelStruct::refit(stream, cached_build_inputs_);
+				return;
+			}
+
+			std::vector<Type> pending(inputs.begin(), inputs.end());
+			auto native = prepare_build_inputs(pending);
+
+			if (AccelStruct::refit(stream, native))
+			{
+				cached.swap(pending);
+				cached_build_inputs_.swap(native);
+			}
+		}
+
+	private:
+
+		template<typename Type> static std::vector<OptixBuildInput> prepare_build_inputs(const std::vector<Type> & inputs)
+		{
+			std::vector<OptixBuildInput> native(inputs.size());
+			for (size_t i = 0; i < inputs.size(); i++)
+			{
+				if constexpr (std::is_same_v<Type, BuildInputTriangles>)
+				{
+					native[i].type = OPTIX_BUILD_INPUT_TYPE_TRIANGLES;
+					native[i].triangleArray = inputs[i].native();
+				}
+				else if constexpr (std::is_same_v<Type, BuildInputAabbs>)
+				{
+					native[i].type = OPTIX_BUILD_INPUT_TYPE_CUSTOM_PRIMITIVES;
+				#if OPTIX_VERSION >= 70100
+					native[i].customPrimitiveArray = inputs[i].native();
+				#else
+					native[i].aabbArray = inputs[i].native();
+				#endif
+				}
+			#if OPTIX_VERSION >= 70100
+				else if constexpr (std::is_same_v<Type, BuildInputCurves>)
+				{
+					native[i].type = OPTIX_BUILD_INPUT_TYPE_CURVES;
+					native[i].curveArray = inputs[i].native();
+				}
+			#endif
+			#if OPTIX_VERSION >= 70500
+				else if constexpr (std::is_same_v<Type, BuildInputSpheres>)
+				{
+					native[i].type = OPTIX_BUILD_INPUT_TYPE_SPHERES;
+					native[i].sphereArray = inputs[i].native();
+				}
+			#endif
+			}
+			return native;
+		}
 	};
 
 	/*****************************************************************************
@@ -197,44 +292,22 @@ namespace GLUON_NAMESPACE
 		//!	@brief	Builds the triangle GAS from the supplied build inputs.
 		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputTriangles> build_inputs, BuildOptions build_options)
 		{
-			triangle_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::build(stream, allocator, this->prepare_build_inputs(), build_options);
+			this->build_geometry(stream, allocator, triangle_build_inputs_, build_inputs, build_options);
 		}
 
 		//!	@brief	Rebuilds the triangle GAS from the supplied build inputs.
 		void rebuild(ns::Stream & stream, ns::Span<const BuildInputTriangles> build_inputs = {})
 		{
-			if (!build_inputs.empty())
-				triangle_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::rebuild(stream, this->prepare_build_inputs());
+			this->rebuild_geometry(stream, triangle_build_inputs_, build_inputs);
 		}
 
 		//!	@brief	Refits the triangle GAS from the supplied build inputs.
 		void refit(ns::Stream & stream, ns::Span<const BuildInputTriangles> build_inputs = {})
 		{
-			if (!build_inputs.empty())
-				triangle_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::refit(stream, this->prepare_build_inputs());
+			this->refit_geometry(stream, triangle_build_inputs_, build_inputs);
 		}
 
 	private:
-
-		//!	@brief	Helper function to convert triangle build inputs to the generic `OptixBuildInput` format.
-		const std::vector<OptixBuildInput> & prepare_build_inputs()
-		{
-			cached_build_inputs_.resize(triangle_build_inputs_.size());
-
-			for (size_t i = 0; i < cached_build_inputs_.size(); i++)
-			{
-				cached_build_inputs_[i] = {};
-				cached_build_inputs_[i].type = OPTIX_BUILD_INPUT_TYPE_TRIANGLES;
-				cached_build_inputs_[i].triangleArray = triangle_build_inputs_[i].native();
-			}
-			return cached_build_inputs_;
-		}
 
 		std::vector<BuildInputTriangles>	triangle_build_inputs_;
 	};
@@ -255,48 +328,22 @@ namespace GLUON_NAMESPACE
 		//!	@brief	Builds the AABB GAS from the supplied build inputs.
 		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputAabbs> build_inputs, BuildOptions build_options)
 		{
-			aabb_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::build(stream, allocator, this->prepare_build_inputs(), build_options);
+			this->build_geometry(stream, allocator, aabb_build_inputs_, build_inputs, build_options);
 		}
 
 		//!	@brief	Rebuilds the AABB GAS from the supplied build inputs.
 		void rebuild(ns::Stream & stream, ns::Span<const BuildInputAabbs> build_inputs = {})
 		{
-			if (!build_inputs.empty())
-				aabb_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::rebuild(stream, this->prepare_build_inputs());
+			this->rebuild_geometry(stream, aabb_build_inputs_, build_inputs);
 		}
 
 		//!	@brief	Refits the AABB GAS from the supplied build inputs.
 		void refit(ns::Stream & stream, ns::Span<const BuildInputAabbs> build_inputs = {})
 		{
-			if (!build_inputs.empty())
-				aabb_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::refit(stream, this->prepare_build_inputs());
+			this->refit_geometry(stream, aabb_build_inputs_, build_inputs);
 		}
 
 	private:
-
-		//!	@brief	Helper function to convert custom primitive build inputs to the generic `OptixBuildInput` format.
-		const std::vector<OptixBuildInput> & prepare_build_inputs()
-		{
-			cached_build_inputs_.resize(aabb_build_inputs_.size());
-
-			for (size_t i = 0; i < cached_build_inputs_.size(); i++)
-			{
-				cached_build_inputs_[i] = {};
-				cached_build_inputs_[i].type = OPTIX_BUILD_INPUT_TYPE_CUSTOM_PRIMITIVES;
-			#if OPTIX_VERSION >= 70100
-				cached_build_inputs_[i].customPrimitiveArray = aabb_build_inputs_[i].native();
-			#else
-				cached_build_inputs_[i].aabbArray = aabb_build_inputs_[i].native();
-			#endif
-			}
-			return cached_build_inputs_;
-		}
 
 		std::vector<BuildInputAabbs>	aabb_build_inputs_;
 	};
@@ -321,44 +368,22 @@ namespace GLUON_NAMESPACE
 		//!	@brief	Builds the curve GAS from the supplied build inputs.
 		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputCurves> build_inputs, BuildOptions build_options)
 		{
-			curve_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::build(stream, allocator, this->prepare_build_inputs(), build_options);
+			this->build_geometry(stream, allocator, curve_build_inputs_, build_inputs, build_options);
 		}
 
 		//!	@brief	Rebuilds the curve GAS from the supplied build inputs.
 		void rebuild(ns::Stream & stream, ns::Span<const BuildInputCurves> build_inputs = {})
 		{
-			if (!build_inputs.empty())
-				curve_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::rebuild(stream, this->prepare_build_inputs());
+			this->rebuild_geometry(stream, curve_build_inputs_, build_inputs);
 		}
 
 		//!	@brief	Refits the curve GAS from the supplied build inputs.
 		void refit(ns::Stream & stream, ns::Span<const BuildInputCurves> build_inputs = {})
 		{
-			if (!build_inputs.empty())
-				curve_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::refit(stream, this->prepare_build_inputs());
+			this->refit_geometry(stream, curve_build_inputs_, build_inputs);
 		}
 
 	private:
-
-		//!	@brief	Helper function to convert curve build inputs to the generic `OptixBuildInput` format.
-		const std::vector<OptixBuildInput> & prepare_build_inputs()
-		{
-			cached_build_inputs_.resize(curve_build_inputs_.size());
-
-			for (size_t i = 0; i < cached_build_inputs_.size(); i++)
-			{
-				cached_build_inputs_[i] = {};
-				cached_build_inputs_[i].type = OPTIX_BUILD_INPUT_TYPE_CURVES;
-				cached_build_inputs_[i].curveArray = curve_build_inputs_[i].native();
-			}
-			return cached_build_inputs_;
-		}
 
 		std::vector<BuildInputCurves>		curve_build_inputs_;
 	};
@@ -384,44 +409,22 @@ namespace GLUON_NAMESPACE
 		//!	@brief	Builds the sphere GAS from the supplied build inputs.
 		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const BuildInputSpheres> build_inputs, BuildOptions build_options)
 		{
-			sphere_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::build(stream, allocator, this->prepare_build_inputs(), build_options);
+			this->build_geometry(stream, allocator, sphere_build_inputs_, build_inputs, build_options);
 		}
 
 		//!	@brief	Rebuilds the sphere GAS from the supplied build inputs.
 		void rebuild(ns::Stream & stream, ns::Span<const BuildInputSpheres> build_inputs = {})
 		{
-			if (!build_inputs.empty())
-				sphere_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::rebuild(stream, this->prepare_build_inputs());
+			this->rebuild_geometry(stream, sphere_build_inputs_, build_inputs);
 		}
 
 		//!	@brief	Refits the sphere GAS from the supplied build inputs.
 		void refit(ns::Stream & stream, ns::Span<const BuildInputSpheres> build_inputs = {})
 		{
-			if (!build_inputs.empty())
-				sphere_build_inputs_.assign(build_inputs.begin(), build_inputs.end());
-
-			AccelStruct::refit(stream, this->prepare_build_inputs());
+			this->refit_geometry(stream, sphere_build_inputs_, build_inputs);
 		}
 
 	private:
-
-		//!	@brief	Helper function to convert sphere build inputs to the generic `OptixBuildInput` format.
-		const std::vector<OptixBuildInput> & prepare_build_inputs()
-		{
-			cached_build_inputs_.resize(sphere_build_inputs_.size());
-
-			for (size_t i = 0; i < cached_build_inputs_.size(); i++)
-			{
-				cached_build_inputs_[i] = {};
-				cached_build_inputs_[i].type = OPTIX_BUILD_INPUT_TYPE_SPHERES;
-				cached_build_inputs_[i].sphereArray = sphere_build_inputs_[i].native();
-			}
-			return cached_build_inputs_;
-		}
 
 		std::vector<BuildInputSpheres>		sphere_build_inputs_;
 	};
@@ -440,35 +443,41 @@ namespace GLUON_NAMESPACE
 		//!	@brief	Constructs an empty IAS associated with the given device context.
 		explicit InstAccelStruct(std::shared_ptr<class DeviceContext> device_ctx) : AccelStruct(std::move(device_ctx)) {}
 
-		//!	@brief	Uploads the current host-side instance data and then builds the IAS.
+		//!	@brief	Builds the IAS from device-side instances.
 		void build(ns::Stream & stream, ns::AllocPtr allocator, dev::Span<const OptixInstance> instances, size_t num_instances, BuildOptions build_options)
 		{
-			AccelStruct::build(stream, allocator, this->makeBuildInput(instances, num_instances), build_options);
+			std::vector<OptixBuildInput> inputs{ this->makeBuildInput(instances, num_instances) };
+			AccelStruct::build(stream, allocator, inputs, build_options);
+			cached_build_inputs_.swap(inputs);
 		}
 
-		//!	@brief	Uploads the current host-side instance data and then rebuilds the IAS.
+		//!	@brief	Rebuilds the IAS in-place from device-side instances.
 		void rebuild(ns::Stream & stream, dev::Span<const OptixInstance> instances, size_t num_instances)
 		{
-			AccelStruct::rebuild(stream, this->makeBuildInput(instances, num_instances));
+			const auto input = this->makeBuildInput(instances, num_instances);
+			if (AccelStruct::rebuild(stream, { input }))
+				cached_build_inputs_[0] = input;
 		}
 
-		//!	@brief	Uploads the current host-side instance data and then refits the IAS.
+		//!	@brief	Refits the IAS from device-side instances.
 		void refit(ns::Stream & stream, dev::Span<const OptixInstance> instances, size_t num_instances)
 		{
-			AccelStruct::refit(stream, this->makeBuildInput(instances, num_instances));
+			const auto input = this->makeBuildInput(instances, num_instances);
+			if (AccelStruct::refit(stream, { input }))
+				cached_build_inputs_[0] = input;
 		}
 
 	private:
 
 		//!	@brief	Helper function to convert instance build input to the generic `OptixBuildInput` format.
-		std::vector<OptixBuildInput> & makeBuildInput(dev::Span<const OptixInstance> instances, size_t num_instances)
+		OptixBuildInput makeBuildInput(dev::Span<const OptixInstance> instances, size_t num_instances)
 		{
-			cached_build_inputs_.resize(1);
-			cached_build_inputs_[0].type = OPTIX_BUILD_INPUT_TYPE_INSTANCES;
-			cached_build_inputs_[0].instanceArray.instances = (CUdeviceptr)instances.data();
-			cached_build_inputs_[0].instanceArray.numInstances = static_cast<unsigned int>(num_instances);
-			cached_build_inputs_[0].instanceArray.instanceStride = sizeof(OptixInstance);
-			return cached_build_inputs_;
+			OptixBuildInput input = {};
+			input.type = OPTIX_BUILD_INPUT_TYPE_INSTANCES;
+			input.instanceArray.instances = (CUdeviceptr)instances.data();
+			input.instanceArray.numInstances = static_cast<unsigned int>(num_instances);
+			input.instanceArray.instanceStride = sizeof(OptixInstance);
+			return input;
 		}
 	};
 }

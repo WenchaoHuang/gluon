@@ -78,12 +78,33 @@ void test_accel_struct()
 	accel_struct_triangle->refit(stream);
 	assert(accel_struct_triangle->num_sbt_records() == 4);
 
-	//	Only build() refreshes the cached memory requirements.
 	const std::vector<ns::uint3> faces(4096, { 0, 1, 2 });
 	ns::Array<ns::uint3> indices(allocator, faces.size());
 	stream.copy(indices.span(), faces);
 	gluon::BuildInputTriangles indexed;
 	indexed.set_vertex_buffer(vertices.cspan()).set_index_buffer(indices.cspan());
+
+	//	An oversized input must leave the last successfully submitted inputs usable.
+	const auto handle = accel_struct_triangle->handle();
+	const auto required = accel_struct_triangle->required_output_size();
+	try
+	{
+		accel_struct_triangle->rebuild(stream, { indexed });
+		assert(false);
+	}
+	catch (OptixResult err)
+	{
+		if (err != OPTIX_ERROR_INVALID_OPERATION)
+			throw;
+	}
+	assert(accel_struct_triangle->handle() == handle);
+	assert(accel_struct_triangle->required_output_size() == required);
+	assert(accel_struct_triangle->num_sbt_records() == 4);
+	accel_struct_triangle->rebuild(stream);
+	accel_struct_triangle->refit(stream);
+	assert(accel_struct_triangle->num_sbt_records() == 4);
+
+	//	A smaller rebuild changes the required sizes while retaining the output allocation.
 	gluon::AccelStructTriangle large(device_ctx);
 	large.build(stream, allocator, { indexed }, options);
 	const size_t capacity = large.output_capacity();
@@ -92,19 +113,49 @@ void test_accel_struct()
 	assert(capacity > accel_struct_triangle->required_output_size());
 	assert(build_scratch > 0);
 	assert(update_scratch > 0);
+	const auto header = large.gas_header_buffer().data();
+	stream.memset(large.gas_header_buffer(), 0x5a);
 	large.rebuild(stream, { first, first });
+	assert(large.output_capacity() == capacity);
+	assert(large.required_output_size() == accel_struct_triangle->required_output_size());
+	assert(large.build_scratch_size() == accel_struct_triangle->build_scratch_size());
+	assert(large.update_scratch_size() == accel_struct_triangle->update_scratch_size());
 	large.refit(stream);
 	large.rebuild(stream);
+	assert(large.required_output_size() == accel_struct_triangle->required_output_size());
+	assert(large.num_sbt_records() == 4);
+
+	//	The original geometry still fits even though the most recent build required fewer bytes.
+	large.rebuild(stream, { indexed });
 	assert(large.output_capacity() == capacity);
 	assert(large.required_output_size() == capacity);
 	assert(large.build_scratch_size() == build_scratch);
 	assert(large.update_scratch_size() == update_scratch);
+	assert(large.gas_header_buffer().data() == header);
+	unsigned char marker = 0;
+	stream.copy(&marker, header, 1).sync();
+	assert(marker == 0x5a);
 
-	large.build(stream, allocator, { first, second }, options);
+	large.build(stream, allocator, { first, first }, options);
 	assert(large.output_capacity() == large.required_output_size());
 	assert(large.required_output_size() == accel_struct_triangle->required_output_size());
 	assert(large.build_scratch_size() == accel_struct_triangle->build_scratch_size());
 	assert(large.update_scratch_size() == accel_struct_triangle->update_scratch_size());
+
+	//	IAS rebuilds use the supplied instance count and preserve the original capacity.
+	OptixInstance instance = {};
+	instance.transform[0] = instance.transform[5] = instance.transform[10] = 1.0f;
+	instance.visibilityMask = 255;
+	instance.traversableHandle = large.handle();
+	const std::vector<OptixInstance> instances(256, instance);
+	ns::Array<OptixInstance> dev_instances(allocator, instances.size());
+	stream.copy(dev_instances.span(), instances);
+	inst_accel_struct->build(stream, allocator, dev_instances.cspan(), instances.size(), options);
+	const size_t inst_capacity = inst_accel_struct->output_capacity();
+	inst_accel_struct->rebuild(stream, dev_instances.cspan(), 1);
+	assert(inst_accel_struct->required_output_size() < inst_capacity);
+	assert(inst_accel_struct->output_capacity() == inst_capacity);
+	inst_accel_struct->refit(stream, dev_instances.cspan(), 1);
 
 	const OptixAabb bounds[] = { { 0, 0, 0, 1, 1, 1 } };
 	ns::Array<OptixAabb> aabbs(allocator, 1);
@@ -114,6 +165,12 @@ void test_accel_struct()
 	accel_struct_aabb->build(stream, allocator, { custom }, {});
 	assert(accel_struct_aabb->num_sbt_records() == 2);
 	assert(accel_struct_aabb->update_scratch_size() == 0);
+
+	//	A skipped refit must leave the cached descriptors bound to the original geometry flags.
+	custom.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 1);
+	accel_struct_aabb->refit(stream, { custom });
+	accel_struct_aabb->rebuild(stream);
+	assert(accel_struct_aabb->num_sbt_records() == 2);
 
 #if OPTIX_VERSION >= 70100
 	auto accel_struct_curve = std::make_unique<gluon::AccelStructCurve>(device_ctx);

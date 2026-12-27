@@ -39,7 +39,7 @@ AccelStruct::AccelStruct(std::shared_ptr<DeviceContext> device_ctx) : device_ctx
 }
 
 
-void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & build_inputs, BuildOptions build_options)
+void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const OptixBuildInput> build_inputs, BuildOptions build_options)
 {
 	//	Compaction is intentionally not supported (see class doc for rationale).
 	//	Strip the flag and warn if the caller passed it anyway.
@@ -111,57 +111,102 @@ void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, const std::
 }
 
 
-void AccelStruct::rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs)
+bool AccelStruct::rebuild(ns::Stream & stream, ns::Span<const OptixBuildInput> build_inputs)
 {
-	if (traversable_ != 0)
+	if (this->empty())
+		return false;
+
+	ns::Array<ns::byte> new_tmp;
+
+	OptixAccelBufferSizes accel_buffer_sizes = buffer_sizes_;
+
+	if (build_inputs.empty())
 	{
-		OptixResult err = OPTIX_SUCCESS;
-
-		build_options_.operation = OPTIX_BUILD_OPERATION_BUILD;
-
-		err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &build_options_, build_inputs.data(), (uint32_t)build_inputs.size(),
-							  (CUdeviceptr)tmp_buffer_.data(), tmp_buffer_.size_bytes(), CUdeviceptr(output_buffer_.data() + header_size_),
-							  this->output_capacity(), &traversable_, nullptr, 0);
+		build_inputs = cached_build_inputs_;
+	}
+	else
+	{
+		OptixResult err = optixAccelComputeMemoryUsage(device_ctx_->handle(), &build_options_, build_inputs.data(), (uint32_t)build_inputs.size(), &accel_buffer_sizes);
 
 		if (err != OPTIX_SUCCESS)
 		{
-			NS_ERROR_LOG("Failed to rebuild acceleration structure: %s.", optixGetErrorString(err));
+			NS_ERROR_LOG("Failed to query acceleration structure memory requirements: %s.", optixGetErrorString(err));
 
 			throw err;
 		}
 
-		num_sbt_records_ = count_sbt_records(build_inputs);
+		if (accel_buffer_sizes.outputSizeInBytes > this->output_capacity())
+		{
+			NS_ERROR_LOG("Rebuild requires %zu output bytes, but only %zu are available. Call build() to resize the output buffer.",
+						 accel_buffer_sizes.outputSizeInBytes, this->output_capacity());
+
+			throw OPTIX_ERROR_INVALID_OPERATION;
+		}
+
+		//	Reserve enough scratch for both the rebuild and subsequent refits.
+		const size_t tmp_size = NS_MAX(accel_buffer_sizes.tempSizeInBytes, accel_buffer_sizes.tempUpdateSizeInBytes);
+
+		if (tmp_size > tmp_buffer_.size_bytes())
+			new_tmp.reallocate(tmp_buffer_.allocator(), tmp_size);
 	}
+
+	OptixTraversableHandle traversable = 0;
+
+	auto & tmp = new_tmp.empty() ? tmp_buffer_ : new_tmp;
+
+	OptixResult err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &build_options_, build_inputs.data(), (uint32_t)build_inputs.size(),
+									  (CUdeviceptr)tmp.data(), tmp.size_bytes(), CUdeviceptr(output_buffer_.data() + header_size_),
+									  this->output_capacity(), &traversable, nullptr, 0);
+
+	if (err != OPTIX_SUCCESS)
+	{
+		NS_ERROR_LOG("Failed to rebuild acceleration structure: %s.", optixGetErrorString(err));
+
+		throw err;
+	}
+
+	if (!new_tmp.empty())
+		tmp_buffer_.swap(new_tmp);
+
+	num_sbt_records_ = count_sbt_records(build_inputs);
+	buffer_sizes_ = accel_buffer_sizes;
+	traversable_ = traversable;
+	return true;
 }
 
 
-void AccelStruct::refit(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs)
+bool AccelStruct::refit(ns::Stream & stream, ns::Span<const OptixBuildInput> build_inputs)
 {
-	OptixResult err = OPTIX_SUCCESS;
-
-	if (this->allow_update() && (traversable_ != 0))
-	{
-		build_options_.operation = OPTIX_BUILD_OPERATION_UPDATE;
-
-		err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &build_options_, build_inputs.data(), (uint32_t)build_inputs.size(),
-							  (CUdeviceptr)tmp_buffer_.data(), tmp_buffer_.size_bytes(), CUdeviceptr(output_buffer_.data() + header_size_),
-							  this->output_capacity(), &traversable_, nullptr, 0);
-
-		if (err != OPTIX_SUCCESS)
-		{
-			NS_ERROR_LOG("Failed to refit acceleration structure: %s.", optixGetErrorString(err));
-
-			throw err;
-		}
-	}
-	else if (!this->allow_update())
+	if (!this->allow_update())
 	{
 		NS_WARNING_LOG("Acceleration structure is non-updatable!");
+		return false;
 	}
+
+	if (this->empty())
+		return false;
+
+	OptixAccelBuildOptions options = build_options_;
+	options.operation = OPTIX_BUILD_OPERATION_UPDATE;
+
+	OptixTraversableHandle traversable = 0;
+	OptixResult err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &options, build_inputs.data(), (uint32_t)build_inputs.size(),
+									  (CUdeviceptr)tmp_buffer_.data(), tmp_buffer_.size_bytes(), CUdeviceptr(output_buffer_.data() + header_size_),
+									  this->output_capacity(), &traversable, nullptr, 0);
+
+	if (err != OPTIX_SUCCESS)
+	{
+		NS_ERROR_LOG("Failed to refit acceleration structure: %s.", optixGetErrorString(err));
+
+		throw err;
+	}
+
+	traversable_ = traversable;
+	return true;
 }
 
 
-unsigned int AccelStruct::count_sbt_records(const std::vector<OptixBuildInput> & build_inputs)
+unsigned int AccelStruct::count_sbt_records(ns::Span<const OptixBuildInput> build_inputs)
 {
 	unsigned int count = 0;
 
