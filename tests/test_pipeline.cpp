@@ -29,6 +29,8 @@
 #include <gluon/pipeline.h>
 #include <gluon/device_context.h>
 
+#include <utility>
+
 #include "launch_params.h"
 #include "rt_program.optixir.h"
 
@@ -102,6 +104,18 @@ void test_pipeline()
 	stream.memcpy(miss_record.data(), program_ms->header().storage, sizeof(gluon::SbtRecord<>));
 	stream.memcpy(raygen_record.data(), program_rg->header().storage, sizeof(gluon::SbtRecord<>));
 
-	gluon::Pipeline pipeline = gluon::Pipeline(context, { program_rg, program_ch, program_ms, program_bi }, pipeline_compile_options);
+	gluon::Pipeline pipeline(context, { program_rg, program_ms }, pipeline_compile_options);
+	gluon::Pipeline replacement(context, { program_rg, program_ch, program_ms, program_bi }, pipeline_compile_options);
+
+	auto & assigned = (pipeline = std::move(replacement));
+	assert(&assigned == &pipeline);
+	assert(!replacement);
+	assert(pipeline);
+
+	pipeline = std::move(assigned);
+	assert(pipeline);
 	pipeline.launch<LaunchParams>(stream, launch_params, sbt, 10, 1).sync();
+
+	pipeline = {};
+	assert(!pipeline);
 }

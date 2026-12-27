@@ -27,6 +27,7 @@
 #include <nucleus/dev_span.h>
 #include <optix.h>
 #include <string>
+#include <utility>
 
 namespace GLUON_NAMESPACE
 {
@@ -130,7 +131,16 @@ namespace GLUON_NAMESPACE
 		Pipeline(Pipeline && rhs) noexcept : context_(std::exchange(rhs.context_, nullptr)), pipeline_(std::exchange(rhs.pipeline_, nullptr)) {}
 
 		//!	@brief	Move assignment operator.
-		void operator=(Pipeline && rhs) noexcept { context_ = std::exchange(rhs.context_, nullptr);	pipeline_ = std::exchange(rhs.pipeline_, nullptr); }
+		Pipeline & operator=(Pipeline && rhs) noexcept
+		{
+			if (this != &rhs)
+			{
+				Pipeline previous(std::move(rhs));
+				std::swap(context_, previous.context_);
+				std::swap(pipeline_, previous.pipeline_);
+			}
+			return *this;
+		}
 
 		//!	@brief	Destructor.
 		GLUON_API ~Pipeline();
