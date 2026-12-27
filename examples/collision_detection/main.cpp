@@ -28,6 +28,7 @@
 #include <nucleus/device.h>
 #include <nucleus/runtime.h>
 #include <nucleus/scoped_timer.h>
+#include <nucleus/scratch_arena.h>
 
 #include <gluon/pipeline.h>
 #include <gluon/accel_struct.h>
@@ -98,7 +99,8 @@ int main()
 
 	gluon::AccelStruct::BuildOptions build_options = { .header_size = 200 };
 
-	accel_struct.build(stream, allocator, { build_input }, build_options);
+	ns::ScratchArena scratch(allocator);
+	accel_struct.build(stream, allocator, scratch, { build_input }, build_options);
 
 	//	launch parameters
 	LaunchParams host_launch_params = {};
@@ -121,6 +123,7 @@ int main()
 
 	std::future<std::chrono::nanoseconds> future_time_cost;
 	stream.memset(dev_count.data(), 0, dev_count.size_bytes()).sync();
+	scratch.clear();
 	{
 		ns::ScopedTimer scopedTimer(stream);
 

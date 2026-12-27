@@ -36,6 +36,7 @@
 #include <nucleus/surface.h>
 #include <nucleus/texture.h>
 #include <nucleus/image_2d.h>
+#include <nucleus/scratch_arena.h>
 
 #include <gluon/pipeline.h>
 #include <gluon/sbt_record.h>
@@ -143,7 +144,8 @@ int main(int argc, char ** argv)
 	gluon::BuildInputSpheres spheres;
 	spheres.set_vertex_buffer(positions.cspan()).set_radius_buffer(radii.cspan(), true);
 	gluon::AccelStructSphere sphere_gas(context);
-	sphere_gas.build(stream, allocator, { spheres }, {});
+	ns::ScratchArena scratch(allocator);
+	sphere_gas.build(stream, allocator, scratch, { spheres }, {});
 
 	// A quadratic segment reads three consecutive points. Skip two indices at each strand boundary.
 	std::vector<float3> points;
@@ -168,13 +170,15 @@ int main(int argc, char ** argv)
 	curves.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
 	curves.set_vertex_buffers(vertices.cspan()).set_width_buffer(thickness.cspan()).set_index_buffer(starts.cspan());
 	gluon::AccelStructCurve curve_gas(context);
-	curve_gas.build(stream, allocator, { curves }, {});
+	curve_gas.build(stream, allocator, scratch, { curves }, {});
 
 	const OptixInstance instances[] = { instance(sphere_gas.handle(), 0), instance(curve_gas.handle(), 1) };
 	ns::Array<OptixInstance> objects(allocator, 2);
 	stream.copy(objects.span(), instances);
 	gluon::InstAccelStruct scene(context);
-	scene.build(stream, allocator, objects.cspan(), objects.size(), {});
+	scene.build(stream, allocator, scratch, objects.cspan(), objects.size(), {});
+	stream.sync();
+	scratch.clear();
 
 	// The IAS offsets select the sphere and curve records relative to hitgroupRecordBase.
 	using Record = gluon::SbtRecord<>;

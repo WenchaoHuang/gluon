@@ -24,6 +24,7 @@
 #include <nucleus/device.h>
 #include <nucleus/stream.h>
 #include <nucleus/runtime.h>
+#include <nucleus/scratch_arena.h>
 
 #include <gluon/accel_struct.h>
 #include <gluon/device_context.h>
@@ -40,6 +41,7 @@ void test_accel_struct()
 	auto device_ctx = gluon::DeviceContext::create(device);
 	auto allocator = device->default_allocator();
 	auto & stream = device->default_stream();
+	ns::ScratchArena scratch(allocator);
 
 	//	Accel structs can be directly constructed by passing a device context.
 	auto inst_accel_struct = std::make_unique<gluon::InstAccelStruct>(device_ctx);
@@ -68,14 +70,14 @@ void test_accel_struct()
 	gluon::AccelStruct::BuildOptions options = {};
 	options.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE;
 	options.header_size = OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT + 1;
-	accel_struct_triangle->build(stream, allocator, { first, second }, options);
+	accel_struct_triangle->build(stream, allocator, scratch, { first, second }, options);
 	assert(accel_struct_triangle->num_sbt_records() == 5);
 	assert(accel_struct_triangle->header_size() == 2 * OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
 	assert(accel_struct_triangle->required_output_size() > 0);
 	assert(accel_struct_triangle->output_capacity() == accel_struct_triangle->required_output_size());
-	accel_struct_triangle->rebuild(stream, { first, first });
+	accel_struct_triangle->rebuild(stream, scratch, { first, first });
 	assert(accel_struct_triangle->num_sbt_records() == 4);
-	accel_struct_triangle->refit(stream);
+	accel_struct_triangle->refit(stream, scratch);
 	assert(accel_struct_triangle->num_sbt_records() == 4);
 
 	const std::vector<ns::uint3> faces(4096, { 0, 1, 2 });
@@ -85,11 +87,13 @@ void test_accel_struct()
 	indexed.set_vertex_buffer(vertices.cspan()).set_index_buffer(indices.cspan());
 
 	//	An oversized input must leave the last successfully submitted inputs usable.
+	const auto previous_capacity = scratch.capacity();
+	const auto previous_used = scratch.used();
 	const auto handle = accel_struct_triangle->handle();
 	const auto required = accel_struct_triangle->required_output_size();
 	try
 	{
-		accel_struct_triangle->rebuild(stream, { indexed });
+		accel_struct_triangle->rebuild(stream, scratch, { indexed });
 		assert(false);
 	}
 	catch (OptixResult err)
@@ -97,36 +101,50 @@ void test_accel_struct()
 		if (err != OPTIX_ERROR_INVALID_OPERATION)
 			throw;
 	}
+	assert(scratch.capacity() == previous_capacity);
+	assert(scratch.used() == previous_used);
 	assert(accel_struct_triangle->handle() == handle);
 	assert(accel_struct_triangle->required_output_size() == required);
 	assert(accel_struct_triangle->num_sbt_records() == 4);
-	accel_struct_triangle->rebuild(stream);
-	accel_struct_triangle->refit(stream);
+	accel_struct_triangle->rebuild(stream, scratch);
+	accel_struct_triangle->refit(stream, scratch);
 	assert(accel_struct_triangle->num_sbt_records() == 4);
 
 	//	A smaller rebuild changes the required sizes while retaining the output allocation.
 	gluon::AccelStructTriangle large(device_ctx);
-	large.build(stream, allocator, { indexed }, options);
+	large.build(stream, allocator, scratch, { indexed }, options);
 	const size_t capacity = large.output_capacity();
+	const size_t scratch_capacity = scratch.capacity();
 	const size_t build_scratch = large.build_scratch_size();
 	const size_t update_scratch = large.update_scratch_size();
 	assert(capacity > accel_struct_triangle->required_output_size());
 	assert(build_scratch > 0);
 	assert(update_scratch > 0);
+	assert(scratch.used() == build_scratch);
 	const auto header = large.gas_header_buffer().data();
 	stream.memset(large.gas_header_buffer(), 0x5a);
-	large.rebuild(stream, { first, first });
+	large.rebuild(stream, scratch, { first, first });
+	assert(scratch.used() == large.build_scratch_size());
+	assert(scratch.capacity() == scratch_capacity);
 	assert(large.output_capacity() == capacity);
 	assert(large.required_output_size() == accel_struct_triangle->required_output_size());
 	assert(large.build_scratch_size() == accel_struct_triangle->build_scratch_size());
 	assert(large.update_scratch_size() == accel_struct_triangle->update_scratch_size());
-	large.refit(stream);
-	large.rebuild(stream);
+	large.refit(stream, scratch);
+	assert(scratch.used() == large.update_scratch_size());
+	large.rebuild(stream, scratch);
+	assert(scratch.used() == large.build_scratch_size());
 	assert(large.required_output_size() == accel_struct_triangle->required_output_size());
 	assert(large.num_sbt_records() == 4);
 
-	//	The original geometry still fits even though the most recent build required fewer bytes.
-	large.rebuild(stream, { indexed });
+	//	The output and cached inputs survive clearing and growing the shared arena.
+	stream.sync();
+	scratch.clear();
+	assert(scratch.empty());
+	large.refit(stream, scratch);
+	assert(scratch.used() == large.update_scratch_size());
+	large.rebuild(stream, scratch, { indexed });
+	assert(scratch.used() == build_scratch);
 	assert(large.output_capacity() == capacity);
 	assert(large.required_output_size() == capacity);
 	assert(large.build_scratch_size() == build_scratch);
@@ -136,7 +154,9 @@ void test_accel_struct()
 	stream.copy(&marker, header, 1).sync();
 	assert(marker == 0x5a);
 
-	large.build(stream, allocator, { first, first }, options);
+	large.build(stream, allocator, scratch, { first, first }, options);
+	large.refit(stream, scratch, { first, first });
+	assert(scratch.used() == large.update_scratch_size());
 	assert(large.output_capacity() == large.required_output_size());
 	assert(large.required_output_size() == accel_struct_triangle->required_output_size());
 	assert(large.build_scratch_size() == accel_struct_triangle->build_scratch_size());
@@ -150,26 +170,32 @@ void test_accel_struct()
 	const std::vector<OptixInstance> instances(256, instance);
 	ns::Array<OptixInstance> dev_instances(allocator, instances.size());
 	stream.copy(dev_instances.span(), instances);
-	inst_accel_struct->build(stream, allocator, dev_instances.cspan(), instances.size(), options);
+	inst_accel_struct->build(stream, allocator, scratch, dev_instances.cspan(), instances.size(), options);
+	assert(scratch.used() == inst_accel_struct->build_scratch_size());
 	const size_t inst_capacity = inst_accel_struct->output_capacity();
-	inst_accel_struct->rebuild(stream, dev_instances.cspan(), 1);
+	inst_accel_struct->rebuild(stream, scratch, dev_instances.cspan(), 1);
+	assert(scratch.used() == inst_accel_struct->build_scratch_size());
 	assert(inst_accel_struct->required_output_size() < inst_capacity);
 	assert(inst_accel_struct->output_capacity() == inst_capacity);
-	inst_accel_struct->refit(stream, dev_instances.cspan(), 1);
+	inst_accel_struct->refit(stream, scratch, dev_instances.cspan(), 1);
+	assert(scratch.used() == inst_accel_struct->update_scratch_size());
 
 	const OptixAabb bounds[] = { { 0, 0, 0, 1, 1, 1 } };
 	ns::Array<OptixAabb> aabbs(allocator, 1);
 	stream.copy(aabbs.span(), bounds);
 	gluon::BuildInputAabbs custom;
 	custom.set_aabb_buffer(aabbs.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
-	accel_struct_aabb->build(stream, allocator, { custom }, {});
+	accel_struct_aabb->build(stream, allocator, scratch, { custom }, {});
+	assert(scratch.used() == accel_struct_aabb->build_scratch_size());
 	assert(accel_struct_aabb->num_sbt_records() == 2);
 	assert(accel_struct_aabb->update_scratch_size() == 0);
 
 	//	A skipped refit must leave the cached descriptors bound to the original geometry flags.
 	custom.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 1);
-	accel_struct_aabb->refit(stream, { custom });
-	accel_struct_aabb->rebuild(stream);
+	const size_t used = scratch.used();
+	accel_struct_aabb->refit(stream, scratch, { custom });
+	assert(scratch.used() == used);
+	accel_struct_aabb->rebuild(stream, scratch);
 	assert(accel_struct_aabb->num_sbt_records() == 2);
 
 #if OPTIX_VERSION >= 70100
@@ -181,7 +207,10 @@ void test_accel_struct()
 	gluon::BuildInputCurves curves;
 	curves.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
 	curves.set_vertex_buffers(vertices.cspan()).set_width_buffer(radii.cspan()).set_index_buffer(offsets.cspan());
-	accel_struct_curve->build(stream, allocator, { curves, curves }, {});
+	accel_struct_curve->build(stream, allocator, scratch, { curves, curves }, options);
+	accel_struct_curve->rebuild(stream, scratch);
+	accel_struct_curve->refit(stream, scratch);
+	assert(scratch.used() == accel_struct_curve->update_scratch_size());
 	assert(accel_struct_curve->num_sbt_records() == 2);
 #endif
 #if OPTIX_VERSION >= 70500
@@ -190,7 +219,10 @@ void test_accel_struct()
 	gluon::BuildInputSpheres spheres;
 	spheres.set_vertex_buffer(vertices.cspan()).set_radius_buffer(radii.cspan());
 	spheres.set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
-	accel_struct_sphere->build(stream, allocator, { spheres }, {});
+	accel_struct_sphere->build(stream, allocator, scratch, { spheres }, options);
+	accel_struct_sphere->rebuild(stream, scratch);
+	accel_struct_sphere->refit(stream, scratch);
+	assert(scratch.used() == accel_struct_sphere->update_scratch_size());
 	assert(accel_struct_sphere->num_sbt_records() == 2);
 #endif
 	stream.sync();

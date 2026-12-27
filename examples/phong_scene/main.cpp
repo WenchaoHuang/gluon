@@ -31,6 +31,7 @@
 #include <nucleus/device.h>
 #include <nucleus/runtime.h>
 #include <nucleus/dev_span.h>
+#include <nucleus/scratch_arena.h>
 
 #include <gluon/pipeline.h>
 #include <gluon/sbt_record.h>
@@ -87,7 +88,7 @@ static inline float3 normalize(float3 v)
 
 //	Creates a ground plane (two triangles forming a quad)
 static void build_triangle_gas(gluon::AccelStructTriangle & accel_struct,
-							   ns::Stream & stream, ns::AllocPtr allocator,
+							   ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch,
 							   ns::Array<float3> & vertex_buffer,
 							   ns::Array<unsigned int> & index_buffer)
 {
@@ -113,7 +114,7 @@ static void build_triangle_gas(gluon::AccelStructTriangle & accel_struct,
 	build_input.set_index_buffer(index_buffer.span());
 	build_input.set_vertex_buffer(vertex_buffer.span());
 
-	accel_struct.build(stream, allocator, { build_input }, {});
+	accel_struct.build(stream, allocator, scratch, { build_input }, {});
 }
 
 /*********************************************************************************
@@ -121,7 +122,7 @@ static void build_triangle_gas(gluon::AccelStructTriangle & accel_struct,
 *********************************************************************************/
 
 static void build_sphere_gas(gluon::AccelStructSphere & accel_struct,
-							 ns::Stream & stream, ns::AllocPtr allocator,
+							 ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch,
 							 ns::Array<float3> & center_buffer, ns::Array<float> & radius_buffer)
 {
 	//	Sphere positions
@@ -142,7 +143,7 @@ static void build_sphere_gas(gluon::AccelStructSphere & accel_struct,
 	buildInput.set_vertex_buffer(center_buffer.span());
 	buildInput.set_radius_buffer(radius_buffer.span());
 
-	accel_struct.build(stream, allocator, { buildInput }, {});
+	accel_struct.build(stream, allocator, scratch, { buildInput }, {});
 }
 
 /*********************************************************************************
@@ -150,7 +151,7 @@ static void build_sphere_gas(gluon::AccelStructSphere & accel_struct,
 *********************************************************************************/
 
 static void build_curve_gas(gluon::AccelStructCurve & accelStruct,
-							ns::Stream & stream, ns::AllocPtr allocator,
+							ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch,
 							ns::Array<float4> & control_point_buffer,
 							ns::Array<float> & curve_width_buffer,
 							ns::Array<unsigned int> & curve_index_buffer)
@@ -186,7 +187,7 @@ static void build_curve_gas(gluon::AccelStructCurve & accelStruct,
 	build_input.set_width_buffer(curve_width_buffer.span());
 	build_input.set_index_buffer(curve_index_buffer.span());
 
-	accelStruct.build(stream, allocator, { build_input }, {});
+	accelStruct.build(stream, allocator, scratch, { build_input }, {});
 }
 
 /*********************************************************************************
@@ -194,7 +195,7 @@ static void build_curve_gas(gluon::AccelStructCurve & accelStruct,
 *********************************************************************************/
 
 static void build_aabb_gas(gluon::AccelStructAabb & accelStruct,
-						 ns::Stream & stream, ns::AllocPtr allocator,
+						 ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch,
 						 ns::Array<gluon::Aabb> & aabb_buffer,
 						 ns::Array<float3> & aabb_center_buffer,
 						 float & out_radius)
@@ -228,7 +229,7 @@ static void build_aabb_gas(gluon::AccelStructAabb & accelStruct,
 	gluon::BuildInputAabbs build_input;
 	build_input.set_aabb_buffer(aabb_buffer.span());
 
-	accelStruct.build(stream, allocator, { build_input }, {});
+	accelStruct.build(stream, allocator, scratch, { build_input }, {});
 }
 
 /*********************************************************************************
@@ -396,31 +397,33 @@ int main()
 	//	Build Geometry Acceleration Structures (GAS)
 	//	========================================================================
 
+	ns::ScratchArena scratch(allocator);
+
 	//	--- 1. Triangle GAS (ground plane) ---
 	ns::Array<float3> triangle_vertices;
 	ns::Array<unsigned int> triangle_indices;
 	gluon::AccelStructTriangle triangle_gas(device_ctx);
-	build_triangle_gas(triangle_gas, stream, allocator, triangle_vertices, triangle_indices);
+	build_triangle_gas(triangle_gas, stream, allocator, scratch, triangle_vertices, triangle_indices);
 
 	//	--- 2. Sphere GAS ---
 	ns::Array<float> sphere_radii;
 	ns::Array<float3> sphere_centers;
 	gluon::AccelStructSphere sphere_gas(device_ctx);
-	build_sphere_gas(sphere_gas, stream, allocator, sphere_centers, sphere_radii);
+	build_sphere_gas(sphere_gas, stream, allocator, scratch, sphere_centers, sphere_radii);
 
 	//	--- 3. Curve GAS ---
 	ns::Array<float> curve_widths;
 	ns::Array<float4> curve_control_points;
 	ns::Array<unsigned int> curve_indices;
 	gluon::AccelStructCurve curve_gas(device_ctx);
-	build_curve_gas(curve_gas, stream, allocator, curve_control_points, curve_widths, curve_indices);
+	build_curve_gas(curve_gas, stream, allocator, scratch, curve_control_points, curve_widths, curve_indices);
 
 	//	--- 4. AABB GAS (custom primitives) ---
 	float aabb_radius = 0.0f;
 	ns::Array<float3> aabb_centers;
 	ns::Array<gluon::Aabb> aabb_buffer;
 	gluon::AccelStructAabb aabb_gas(device_ctx);
-	build_aabb_gas(aabb_gas, stream, allocator, aabb_buffer, aabb_centers, aabb_radius);
+	build_aabb_gas(aabb_gas, stream, allocator, scratch, aabb_buffer, aabb_centers, aabb_radius);
 
 	//	========================================================================
 	//	Build Instance Acceleration Structure (IAS) - uses all GAS types
@@ -473,7 +476,7 @@ int main()
 	//	Build IAS
 	gluon::InstAccelStruct ias(device_ctx);
 	gluon::AccelStruct::BuildOptions ias_build_options = {};
-	ias.build(stream, allocator, dev_instances.span(), instances.size(), ias_build_options);
+	ias.build(stream, allocator, scratch, dev_instances.span(), instances.size(), ias_build_options);
 
 	//	========================================================================
 	//	SBT (Shader Binding Table) setup
@@ -580,6 +583,7 @@ int main()
 
 	pipeline.launch<LaunchParams>(stream, dev_launch_params, sbt, IMAGE_WIDTH, IMAGE_HEIGHT);
 	stream.sync();
+	scratch.clear();
 
 	//	========================================================================
 	//	Download and save image

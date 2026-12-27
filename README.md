@@ -164,7 +164,8 @@ The application owns the record buffers. Keep them alive until the launch comple
 Typed setters infer the OptiX format, element count, and stride from the device-span element type:
 
 ```cpp
-#include <nucleus/array_1d.h>
+#include <nucleus/array.h>
+#include <nucleus/scratch_arena.h>
 #include <gluon/accel_struct.h>
 #include <gluon/build_inputs.h>
 
@@ -175,11 +176,14 @@ gluon::BuildInputTriangles build_input;
 build_input.set_vertex_buffer(vertices.span());
 build_input.set_index_buffer(indices.span());
 
+ns::ScratchArena scratch(allocator);
 gluon::AccelStructTriangle gas(context);
-gas.build(stream, allocator, {build_input}, {});
+gas.build(stream, allocator, scratch, {build_input}, {});
 ```
 
 For scalar triangle indices, the element count must be divisible by three. Gluon groups the values into index triplets and selects the matching OptiX index format. Signed and unsigned integer storage is accepted intentionally; signed values keep their bit pattern and are interpreted through the corresponding unsigned OptiX format.
+
+GAS and IAS operations use caller-owned scratch memory. Each `build()`, `rebuild()`, or `refit()` reuses the entire arena and grows it as needed. Share one arena across sequential operations on the same stream. Use events to order access across streams, and wait for outstanding work before clearing or destroying the arena. The acceleration structure owns its output buffer independently.
 
 The same typed pattern is available for the other primitive families:
 

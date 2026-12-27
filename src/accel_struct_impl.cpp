@@ -39,7 +39,33 @@ AccelStruct::AccelStruct(std::shared_ptr<DeviceContext> device_ctx) : device_ctx
 }
 
 
-void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<const OptixBuildInput> build_inputs, BuildOptions build_options)
+OptixResult AccelStruct::submit_build(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const OptixBuildInput> build_inputs,
+									 const OptixAccelBuildOptions & options, const OptixAccelBufferSizes & sizes, dev::Span<ns::byte> output)
+{
+	constexpr size_t alignment = OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT;
+	const size_t bytes = options.operation == OPTIX_BUILD_OPERATION_UPDATE ? sizes.tempUpdateSizeInBytes : sizes.tempSizeInBytes;
+
+	//	Allow for padding when the arena's base address is not aligned for OptiX.
+	if (bytes != 0)
+		scratch.reserve(bytes + alignment - 1);
+
+	scratch.reuse();
+
+	auto tmp = scratch.allocate_bytes(bytes, alignment);
+
+	OptixTraversableHandle traversable = 0;
+
+	OptixResult err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &options, build_inputs.data(), (uint32_t)build_inputs.size(),
+									  (CUdeviceptr)tmp.data(), tmp.size_bytes(), (CUdeviceptr)output.data(), output.size_bytes(), &traversable, nullptr, 0);
+
+	if (err == OPTIX_SUCCESS)
+		traversable_ = traversable;
+
+	return err;
+}
+
+
+void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const OptixBuildInput> build_inputs, BuildOptions build_options)
 {
 	//	Compaction is intentionally not supported (see class doc for rationale).
 	//	Strip the flag and warn if the caller passed it anyway.
@@ -50,7 +76,6 @@ void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<co
 		NS_WARNING_LOG("OPTIX_BUILD_FLAG_ALLOW_COMPACTION is not supported and will be ignored.");
 	}
 
-	OptixTraversableHandle traversable = 0;
 	OptixAccelBufferSizes accel_buffer_sizes = {};
 	OptixAccelBuildOptions optix_build_options = {};
 
@@ -64,36 +89,22 @@ void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<co
 	{
 		build_options.header_size = ns::align_up(build_options.header_size, OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
 
-		const size_t tmp_size = NS_MAX(accel_buffer_sizes.tempSizeInBytes, accel_buffer_sizes.tempUpdateSizeInBytes);
 		const size_t output_size = build_options.header_size + accel_buffer_sizes.outputSizeInBytes;
 
-		//	Keep the previous buffers and their layout together until OptiX accepts the build.
-		const bool replace_tmp = tmp_buffer_.allocator() != allocator || tmp_buffer_.size_bytes() != tmp_size;
+		//	Keep the previous output and its layout together until OptiX accepts the build.
 		const bool replace_output = output_buffer_.allocator() != allocator || output_buffer_.size_bytes() != output_size;
 
-		ns::Array<ns::byte> new_tmp, new_output;
-
-		if (replace_tmp)
-			new_tmp.reallocate(allocator, tmp_size);
+		ns::Array<ns::byte> new_output;
 
 		if (replace_output)
 			new_output.reallocate(allocator, output_size);
 
-		auto tmp = replace_tmp ? new_tmp.data() : tmp_buffer_.data();
-		auto output = replace_output ? new_output.data() : output_buffer_.data();
+		auto & output = replace_output ? new_output : output_buffer_;
 
-		err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &optix_build_options, build_inputs.data(), (uint32_t)build_inputs.size(),
-							  (CUdeviceptr)tmp, tmp_size, CUdeviceptr(output + build_options.header_size),
-							  accel_buffer_sizes.outputSizeInBytes, &traversable, nullptr, 0);
+		err = this->submit_build(stream, scratch, build_inputs, optix_build_options, accel_buffer_sizes, output.subspan(build_options.header_size));
 
-		if (err == OPTIX_SUCCESS)
-		{
-			if (replace_tmp)
-				tmp_buffer_.swap(new_tmp);
-
-			if (replace_output)
-				output_buffer_.swap(new_output);
-		}
+		if (err == OPTIX_SUCCESS && replace_output)
+			output_buffer_.swap(new_output);
 	}
 
 	if (err != OPTIX_SUCCESS)
@@ -107,16 +118,13 @@ void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, ns::Span<co
 	header_size_ = build_options.header_size;
 	build_options_ = optix_build_options;
 	buffer_sizes_ = accel_buffer_sizes;
-	traversable_ = traversable;
 }
 
 
-bool AccelStruct::rebuild(ns::Stream & stream, ns::Span<const OptixBuildInput> build_inputs)
+bool AccelStruct::rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const OptixBuildInput> build_inputs)
 {
 	if (this->empty())
 		return false;
-
-	ns::Array<ns::byte> new_tmp;
 
 	OptixAccelBufferSizes accel_buffer_sizes = buffer_sizes_;
 
@@ -142,21 +150,9 @@ bool AccelStruct::rebuild(ns::Stream & stream, ns::Span<const OptixBuildInput> b
 
 			throw OPTIX_ERROR_INVALID_OPERATION;
 		}
-
-		//	Reserve enough scratch for both the rebuild and subsequent refits.
-		const size_t tmp_size = NS_MAX(accel_buffer_sizes.tempSizeInBytes, accel_buffer_sizes.tempUpdateSizeInBytes);
-
-		if (tmp_size > tmp_buffer_.size_bytes())
-			new_tmp.reallocate(tmp_buffer_.allocator(), tmp_size);
 	}
 
-	OptixTraversableHandle traversable = 0;
-
-	auto & tmp = new_tmp.empty() ? tmp_buffer_ : new_tmp;
-
-	OptixResult err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &build_options_, build_inputs.data(), (uint32_t)build_inputs.size(),
-									  (CUdeviceptr)tmp.data(), tmp.size_bytes(), CUdeviceptr(output_buffer_.data() + header_size_),
-									  this->output_capacity(), &traversable, nullptr, 0);
+	OptixResult err = this->submit_build(stream, scratch, build_inputs, build_options_, accel_buffer_sizes, output_buffer_.subspan(header_size_));
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -165,17 +161,13 @@ bool AccelStruct::rebuild(ns::Stream & stream, ns::Span<const OptixBuildInput> b
 		throw err;
 	}
 
-	if (!new_tmp.empty())
-		tmp_buffer_.swap(new_tmp);
-
 	num_sbt_records_ = count_sbt_records(build_inputs);
 	buffer_sizes_ = accel_buffer_sizes;
-	traversable_ = traversable;
 	return true;
 }
 
 
-bool AccelStruct::refit(ns::Stream & stream, ns::Span<const OptixBuildInput> build_inputs)
+bool AccelStruct::refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const OptixBuildInput> build_inputs)
 {
 	if (!this->allow_update())
 	{
@@ -189,10 +181,7 @@ bool AccelStruct::refit(ns::Stream & stream, ns::Span<const OptixBuildInput> bui
 	OptixAccelBuildOptions options = build_options_;
 	options.operation = OPTIX_BUILD_OPERATION_UPDATE;
 
-	OptixTraversableHandle traversable = 0;
-	OptixResult err = optixAccelBuild(device_ctx_->handle(), stream.handle(), &options, build_inputs.data(), (uint32_t)build_inputs.size(),
-									  (CUdeviceptr)tmp_buffer_.data(), tmp_buffer_.size_bytes(), CUdeviceptr(output_buffer_.data() + header_size_),
-									  this->output_capacity(), &traversable, nullptr, 0);
+	OptixResult err = this->submit_build(stream, scratch, build_inputs, options, buffer_sizes_, output_buffer_.subspan(header_size_));
 
 	if (err != OPTIX_SUCCESS)
 	{
@@ -201,7 +190,6 @@ bool AccelStruct::refit(ns::Stream & stream, ns::Span<const OptixBuildInput> bui
 		throw err;
 	}
 
-	traversable_ = traversable;
 	return true;
 }
 
