@@ -20,14 +20,13 @@
  *	SOFTWARE.
  */
 
-#include <stdio.h>
 #include <cuda_runtime.h>
 #include <device_launch_parameters.h>
 #include <optix_device.h>
 #include "launch_params.h"
 #include <gluon/macros.h>
 
-__RT_CONSTANT__ LaunchParams launch_params;
+__RT_CONSTANT__ LaunchParams launch_params = {};
 
 /*********************************************************************************
 *********************************    kernels    **********************************
@@ -35,9 +34,7 @@ __RT_CONSTANT__ LaunchParams launch_params;
 
 __RT_KERNEL__ void __raygen__()
 {
-	int seed = launch_params.seed;
-
-	printf("seed[%d] = %d\n", optixGetLaunchIndex().x, seed);
+	launch_params.output[optixGetLaunchIndex().x] = *reinterpret_cast<const int*>(optixGetSbtDataPointer());
 }
 
 

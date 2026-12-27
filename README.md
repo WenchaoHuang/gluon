@@ -26,7 +26,8 @@ Gluon builds on [Nucleus](https://github.com/WenchaoHuang/Nucleus) for CUDA devi
 - Raw byte-span BuildInput overloads for padded, interleaved, or application-defined layouts
 - Owned host-side device-address and geometry-flag arrays with safe copy semantics
 - GAS build, rebuild, and refit workflows with cached BuildInput ownership
-- Typed shader binding table records and pipeline launch parameters
+- Shader binding tables with record counts and strides inferred from typed device spans
+- Typed pipeline launch parameters
 - OptiX denoiser support, including version-dependent temporal and upscaling modes
 
 ## Requirements
@@ -107,6 +108,8 @@ set_property(TARGET gluon PROPERTY CUDA_ARCHITECTURES 86)
 The following fragment matches the current module and program-group API. `ray_tracing_optixir` represents an embedded OptiX-IR byte array, such as one generated with `bin2c`.
 
 ```cpp
+#include <nucleus/device.h>
+#include <nucleus/stream.h>
 #include <nucleus/runtime.h>
 #include <gluon/device_context.h>
 #include <gluon/pipeline.h>
@@ -128,6 +131,33 @@ auto hit = gluon::Program::hitgroup({}, {}, module->entry("__closesthit__main"))
 
 gluon::Pipeline pipeline(context, {raygen, hit, miss}, pipeline_compile_options);
 ```
+
+### Shader binding table
+
+`gluon::ShaderBindingTable` takes a fixed-size device span of one `SbtRecord<T>` for ray generation and exception programs. Use `array.span<1>()` for the first record or `array.subspan<1>(index)` to select a record by index. For miss, hitgroup, and callable programs, the table infers the record count and stride from a fixed-size or dynamic span.
+
+```cpp
+#include <nucleus/array.h>
+#include <gluon/shader_binding_table.h>
+
+using Record = gluon::SbtRecord<>;
+const Record records[] = {{raygen->header()}, {miss->header()}, {hit->header()}};
+ns::Array<Record> table(allocator, 3);
+stream.copy(table.span(), records);
+
+gluon::ShaderBindingTable sbt;
+sbt.set_raygen_record(table.subspan<1>(0));
+sbt.set_miss_records(table.subspan(1, 1));
+sbt.set_hitgroup_records(table.subspan(2));
+
+pipeline.launch(stream, params.cspan(), sbt, width, height).sync();
+```
+
+Every launch requires a ray generation record. Pass `nullptr` to clear an exception, miss, hitgroup, or callable binding that the launch will not use. A zero-length span also clears a record array.
+
+The application owns the record buffers. Keep them alive until the launch completes and rebind any section whose address or count changes.
+
+`gluon::ShaderBindingTable` publicly inherits from `OptixShaderBindingTable` and initializes all fields to zero. Pass either type directly to `Pipeline::launch()`, or pass `&sbt` to `optixLaunch()`.
 
 ### Typed triangle build input
 

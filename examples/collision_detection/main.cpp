@@ -114,14 +114,10 @@ int main()
 	stream.copy(&dev_hit_record.data()->header, &intersection_prog->header(), 1);
 
 	//	SBT
-	OptixShaderBindingTable sbt = {};
-	sbt.raygenRecord = (CUdeviceptr)dev_raygen_record.data();
-	sbt.hitgroupRecordBase = (CUdeviceptr)dev_hit_record.data();
-	sbt.hitgroupRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
-	sbt.hitgroupRecordCount = 1;
-	sbt.missRecordBase = (CUdeviceptr)dev_miss_record.data();
-	sbt.missRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
-	sbt.missRecordCount = 1;
+	gluon::ShaderBindingTable sbt;
+	sbt.set_miss_records(dev_miss_record.cspan());
+	sbt.set_hitgroup_records(dev_hit_record.cspan());
+	sbt.set_raygen_record(dev_raygen_record.cspan<1>());
 
 	std::future<std::chrono::nanoseconds> future_time_cost;
 	stream.memset(dev_count.data(), 0, dev_count.size_bytes()).sync();

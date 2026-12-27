@@ -38,6 +38,7 @@ namespace GLUON_NAMESPACE
 	class Denoiser;
 	class DeviceContext;
 	struct ProgramEntry;
+	struct ShaderBindingTable;
 
 	class AccelStruct;
 	class InstAccelStruct;

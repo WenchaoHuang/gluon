@@ -181,14 +181,10 @@ int main(int argc, char ** argv)
 	const Record records[] = { { raygen->header() }, { miss->header() }, { quark->header() }, { coil->header() } };
 	ns::Array<Record> table(allocator, 4);
 	stream.copy(table.span(), records);
-	OptixShaderBindingTable sbt = {};
-	sbt.raygenRecord = reinterpret_cast<CUdeviceptr>(table.data());
-	sbt.missRecordBase = reinterpret_cast<CUdeviceptr>(table.data() + 1);
-	sbt.missRecordStrideInBytes = sizeof(Record);
-	sbt.missRecordCount = 1;
-	sbt.hitgroupRecordBase = reinterpret_cast<CUdeviceptr>(table.data() + 2);
-	sbt.hitgroupRecordStrideInBytes = sizeof(Record);
-	sbt.hitgroupRecordCount = 2;
+	gluon::ShaderBindingTable sbt;
+	sbt.set_miss_records(table.subspan(1, 1));
+	sbt.set_raygen_record(table.subspan<1>(0));
+	sbt.set_hitgroup_records(table.subspan(2));
 
 	ns::Array<LaunchParams> params(allocator, 1);
 	ns::Array<float4> image(allocator, width * height);

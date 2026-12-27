@@ -488,13 +488,13 @@ int main()
 	//	HitGroup SBT data
 	HitGroupData hit_data_triangle = {};
 	hit_data_triangle.material = mat_ground;
-	hit_data_triangle.vertices = triangle_vertices.cspan();
 	hit_data_triangle.indices = triangle_indices.cspan();
+	hit_data_triangle.vertices = triangle_vertices.cspan();
 
 	HitGroupData hit_data_sphere = {};
 	hit_data_sphere.material = mat_sphere;
-	hit_data_sphere.sphere_centers = sphere_centers.cspan();
 	hit_data_sphere.sphere_radii = sphere_radii.cspan();
+	hit_data_sphere.sphere_centers = sphere_centers.cspan();
 
 	HitGroupData hit_data_curve = {};
 	hit_data_curve.material = mat_curve;
@@ -502,8 +502,8 @@ int main()
 
 	HitGroupData hit_data_aabb = {};
 	hit_data_aabb.material = mat_aabb;
-	hit_data_aabb.aabb_centers = aabb_centers.cspan();
 	hit_data_aabb.aabb_radius = aabb_radius;
+	hit_data_aabb.aabb_centers = aabb_centers.cspan();
 
 	//	Allocate SBT records on device
 	ns::Array<gluon::SbtRecord<>>				dev_raygen_record(allocator, 1);
@@ -511,8 +511,8 @@ int main()
 	ns::Array<gluon::SbtRecord<HitGroupData>>	dev_hit_records(allocator, 4);
 
 	//	Upload raygen & miss SBT headers
-	stream.copy(&dev_raygen_record.data()->header, &prog_raygen->header(), 1);
 	stream.copy(&dev_miss_record.data()->header, &prog_miss->header(), 1);
+	stream.copy(&dev_raygen_record.data()->header, &prog_raygen->header(), 1);
 
 	//	Upload hitgroup SBT records
 	gluon::SbtRecord<HitGroupData> hit_records[4];
@@ -528,14 +528,10 @@ int main()
 	stream.copy(dev_hit_records.span(), hit_records);
 
 	//	Fill SBT struct
-	OptixShaderBindingTable sbt = {};
-	sbt.raygenRecord = (CUdeviceptr)dev_raygen_record.data();
-	sbt.missRecordBase = (CUdeviceptr)dev_miss_record.data();
-	sbt.missRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
-	sbt.missRecordCount = 1;
-	sbt.hitgroupRecordBase = (CUdeviceptr)dev_hit_records.data();
-	sbt.hitgroupRecordStrideInBytes = sizeof(gluon::SbtRecord<HitGroupData>);
-	sbt.hitgroupRecordCount = 4;
+	gluon::ShaderBindingTable sbt;
+	sbt.set_miss_records(dev_miss_record.cspan());
+	sbt.set_raygen_record(dev_raygen_record.cspan<1>());
+	sbt.set_hitgroup_records(dev_hit_records.cspan());
 
 	//	========================================================================
 	//	Launch parameters

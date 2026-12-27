@@ -22,12 +22,12 @@
 #pragma once
 
 #include "fwd.h"
-#include "sbt_record.h"
-#include <nucleus/span.h>
+#include "shader_binding_table.h"
 #include <nucleus/dev_span.h>
+#include <nucleus/span.h>
+#include <utility>
 #include <optix.h>
 #include <string>
-#include <utility>
 
 namespace GLUON_NAMESPACE
 {

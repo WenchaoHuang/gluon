@@ -48,6 +48,7 @@ void test_pipeline()
 	assert(context->device() == device);
 
 	OptixPipelineCompileOptions pipeline_compile_options = {};
+	pipeline_compile_options.pipelineLaunchParamsVariableName = "launch_params";
 	pipeline_compile_options.usesPrimitiveTypeFlags = OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE;
 
 	auto dev_prop = context->properties();
@@ -91,21 +92,52 @@ void test_pipeline()
 	assert(program_ch != nullptr);
 	assert(program_bi != nullptr);
 
-	ns::Array<LaunchParams>				launch_params(allocator, 1);
-	ns::Array<gluon::SbtRecord<>>		raygen_record(allocator, 1);
-	ns::Array<gluon::SbtRecord<>>		miss_record(allocator, 1);
+	using Record = gluon::SbtRecord<>;
+	using DataRecord = gluon::SbtRecord<int>;
+	const Record records[] = { { program_ex->header() }, { program_ms->header() }, { program_cg->header() } };
+	const DataRecord data_records[] = {
+		{ program_rg->header(), 17 },
+		{ program_rg->header(), 42 },
+		{ program_ch->header(), 0 },
+		{ program_bi->header(), 1 }
+	};
 
-	OptixShaderBindingTable sbt = {};
-	sbt.raygenRecord = CUdeviceptr(raygen_record.data());
-	sbt.missRecordBase = CUdeviceptr(miss_record.data());
-	sbt.missRecordStrideInBytes = sizeof(gluon::SbtRecord<>);
-	sbt.missRecordCount = 1;
+	ns::Array<int>				output(allocator, 1);
+	ns::Array<LaunchParams>		launch_params(allocator, 1);
+	ns::Array<Record>			dev_records(allocator, 3);
+	ns::Array<DataRecord>		dev_data_records(allocator, 4);
+	const LaunchParams params = { output.span() };
+	stream.copy(dev_records.span(), records);
+	stream.copy(launch_params.data(), &params, 1);
+	stream.copy(dev_data_records.span(), data_records);
 
-	stream.memcpy(miss_record.data(), program_ms->header().storage, sizeof(gluon::SbtRecord<>));
-	stream.memcpy(raygen_record.data(), program_rg->header().storage, sizeof(gluon::SbtRecord<>));
+	constexpr gluon::ShaderBindingTable empty_sbt;
+	static_assert(empty_sbt.raygenRecord == 0 && empty_sbt.exceptionRecord == 0);
+	static_assert(empty_sbt.missRecordBase == 0 && empty_sbt.missRecordStrideInBytes == 0 && empty_sbt.missRecordCount == 0);
+	static_assert(empty_sbt.hitgroupRecordBase == 0 && empty_sbt.hitgroupRecordStrideInBytes == 0 && empty_sbt.hitgroupRecordCount == 0);
+	static_assert(empty_sbt.callablesRecordBase == 0 && empty_sbt.callablesRecordStrideInBytes == 0 && empty_sbt.callablesRecordCount == 0);
+
+	gluon::ShaderBindingTable sbt;
+	sbt.set_miss_records(dev_records.subspan(1, 1));
+	sbt.set_exception_record(dev_records.cspan<1>());
+	sbt.set_callable_records(dev_records.subspan(2));
+	sbt.set_raygen_record(dev_data_records.span<1>());
+	sbt.set_hitgroup_records(dev_data_records.subspan(2));
+
+	assert(sbt.raygenRecord == reinterpret_cast<CUdeviceptr>(dev_data_records.data()));
+	assert(sbt.exceptionRecord == reinterpret_cast<CUdeviceptr>(dev_records.data()));
+	assert(sbt.missRecordBase == reinterpret_cast<CUdeviceptr>(dev_records.data() + 1));
+	assert(sbt.missRecordStrideInBytes == sizeof(Record));
+	assert(sbt.missRecordCount == 1);
+	assert(sbt.hitgroupRecordBase == reinterpret_cast<CUdeviceptr>(dev_data_records.data() + 2));
+	assert(sbt.hitgroupRecordStrideInBytes == sizeof(DataRecord));
+	assert(sbt.hitgroupRecordCount == 2);
+	assert(sbt.callablesRecordBase == reinterpret_cast<CUdeviceptr>(dev_records.data() + 2));
+	assert(sbt.callablesRecordStrideInBytes == sizeof(Record));
+	assert(sbt.callablesRecordCount == 1);
 
 	gluon::Pipeline pipeline(context, { program_rg, program_ms }, pipeline_compile_options);
-	gluon::Pipeline replacement(context, { program_rg, program_ch, program_ms, program_bi }, pipeline_compile_options);
+	gluon::Pipeline replacement(context, { program_rg, program_ch, program_ms, program_bi, program_ex, program_cg }, pipeline_compile_options);
 
 	auto & assigned = (pipeline = std::move(replacement));
 	assert(&assigned == &pipeline);
@@ -114,7 +146,32 @@ void test_pipeline()
 
 	pipeline = std::move(assigned);
 	assert(pipeline);
-	pipeline.launch<LaunchParams>(stream, launch_params, sbt, 10, 1).sync();
+
+	int result = 0;
+	pipeline.launch<LaunchParams>(stream, launch_params, sbt, 1).copy(&result, output.data(), 1).sync();
+	assert(result == 17);
+
+	// The ray generation program reads its own record without tracing rays or invoking callables.
+	sbt.set_miss_records(nullptr);
+	sbt.set_hitgroup_records(nullptr);
+	sbt.set_callable_records(nullptr);
+	sbt.set_exception_record(nullptr);
+	sbt.set_raygen_record(dev_data_records.subspan<1>(1));
+	assert(sbt.raygenRecord == reinterpret_cast<CUdeviceptr>(dev_data_records.data() + 1));
+	assert(sbt.exceptionRecord == 0);
+	assert(sbt.missRecordBase == 0);
+	assert(sbt.missRecordStrideInBytes == 0);
+	assert(sbt.missRecordCount == 0);
+	assert(sbt.hitgroupRecordBase == 0);
+	assert(sbt.hitgroupRecordStrideInBytes == 0);
+	assert(sbt.hitgroupRecordCount == 0);
+	assert(sbt.callablesRecordBase == 0);
+	assert(sbt.callablesRecordStrideInBytes == 0);
+	assert(sbt.callablesRecordCount == 0);
+
+	const OptixShaderBindingTable & native_sbt = sbt;
+	pipeline.launch(stream, launch_params.cspan(), native_sbt, 1).copy(&result, output.data(), 1).sync();
+	assert(result == 42);
 
 	pipeline = {};
 	assert(!pipeline);

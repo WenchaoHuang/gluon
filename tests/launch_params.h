@@ -21,8 +21,9 @@
  */
 #pragma once
 
+#include <nucleus/dev_span.h>
 
 struct LaunchParams
 {
-	int seed;
+	dev::Span<int> output;
 };
