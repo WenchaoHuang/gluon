@@ -28,6 +28,8 @@
 #include <gluon/accel_struct.h>
 #include <gluon/device_context.h>
 
+#include <vector>
+
 /*********************************************************************************
 ****************************    test_accel_struct    *****************************
 *********************************************************************************/
@@ -48,6 +50,10 @@ void test_accel_struct()
 	assert(accel_struct_aabb != nullptr);
 	assert(accel_struct_triangle != nullptr);
 	assert(accel_struct_triangle->num_sbt_records() == 0);
+	assert(accel_struct_triangle->output_capacity() == 0);
+	assert(accel_struct_triangle->required_output_size() == 0);
+	assert(accel_struct_triangle->build_scratch_size() == 0);
+	assert(accel_struct_triangle->update_scratch_size() == 0);
 
 	const ns::float3 points[] = { { 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 } };
 	ns::Array<ns::float3> vertices(allocator, 3);
@@ -61,12 +67,44 @@ void test_accel_struct()
 	second.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 3);
 	gluon::AccelStruct::BuildOptions options = {};
 	options.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE;
+	options.header_size = OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT + 1;
 	accel_struct_triangle->build(stream, allocator, { first, second }, options);
 	assert(accel_struct_triangle->num_sbt_records() == 5);
+	assert(accel_struct_triangle->header_size() == 2 * OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
+	assert(accel_struct_triangle->required_output_size() > 0);
+	assert(accel_struct_triangle->output_capacity() == accel_struct_triangle->required_output_size());
 	accel_struct_triangle->rebuild(stream, { first, first });
 	assert(accel_struct_triangle->num_sbt_records() == 4);
 	accel_struct_triangle->refit(stream);
 	assert(accel_struct_triangle->num_sbt_records() == 4);
+
+	//	Only build() refreshes the cached memory requirements.
+	const std::vector<ns::uint3> faces(4096, { 0, 1, 2 });
+	ns::Array<ns::uint3> indices(allocator, faces.size());
+	stream.copy(indices.span(), faces);
+	gluon::BuildInputTriangles indexed;
+	indexed.set_vertex_buffer(vertices.cspan()).set_index_buffer(indices.cspan());
+	gluon::AccelStructTriangle large(device_ctx);
+	large.build(stream, allocator, { indexed }, options);
+	const size_t capacity = large.output_capacity();
+	const size_t build_scratch = large.build_scratch_size();
+	const size_t update_scratch = large.update_scratch_size();
+	assert(capacity > accel_struct_triangle->required_output_size());
+	assert(build_scratch > 0);
+	assert(update_scratch > 0);
+	large.rebuild(stream, { first, first });
+	large.refit(stream);
+	large.rebuild(stream);
+	assert(large.output_capacity() == capacity);
+	assert(large.required_output_size() == capacity);
+	assert(large.build_scratch_size() == build_scratch);
+	assert(large.update_scratch_size() == update_scratch);
+
+	large.build(stream, allocator, { first, second }, options);
+	assert(large.output_capacity() == large.required_output_size());
+	assert(large.required_output_size() == accel_struct_triangle->required_output_size());
+	assert(large.build_scratch_size() == accel_struct_triangle->build_scratch_size());
+	assert(large.update_scratch_size() == accel_struct_triangle->update_scratch_size());
 
 	const OptixAabb bounds[] = { { 0, 0, 0, 1, 1, 1 } };
 	ns::Array<OptixAabb> aabbs(allocator, 1);
@@ -75,6 +113,7 @@ void test_accel_struct()
 	custom.set_aabb_buffer(aabbs.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
 	accel_struct_aabb->build(stream, allocator, { custom }, {});
 	assert(accel_struct_aabb->num_sbt_records() == 2);
+	assert(accel_struct_aabb->update_scratch_size() == 0);
 
 #if OPTIX_VERSION >= 70100
 	auto accel_struct_curve = std::make_unique<gluon::AccelStructCurve>(device_ctx);

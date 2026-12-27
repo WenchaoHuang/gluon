@@ -83,16 +83,28 @@ namespace GLUON_NAMESPACE
 		//	Returns true if the acceleration structure has not been built yet.
 		bool empty() const { return traversable_ == 0; }
 
-		//!	Returns the size of the header region in bytes (as passed to build()).
+		//!	Returns the aligned size of the user header in bytes.
 		size_t header_size() const { return header_size_; }
 
-		//	Returns the native OptiX traversable handle.
+		//!	Returns the native OptiX traversable handle.
 		OptixTraversableHandle handle() const { return traversable_; }
 
-		//	Returns the device context associated with this acceleration structure.
+		//!	Returns the build scratch bytes reported by the last successful build().
+		size_t build_scratch_size() const { return buffer_sizes_.tempSizeInBytes; }
+
+		//!	Returns the OptiX output bytes required by the last successful build(), excluding the user header.
+		size_t required_output_size() const { return buffer_sizes_.outputSizeInBytes; }
+
+		//!	Returns the refit scratch bytes reported by the last successful build(), or zero if updates were disabled.
+		size_t update_scratch_size() const { return buffer_sizes_.tempUpdateSizeInBytes; }
+
+		//!	Returns the allocated output capacity in bytes, excluding the aligned user header.
+		size_t output_capacity() const { return output_buffer_.size_bytes() - header_size_; }
+
+		//!	Returns the device context associated with this acceleration structure.
 		std::shared_ptr<class DeviceContext> device_context() const { return device_ctx_; }
 
-		//	Returns true if the acceleration structure was built with update support.
+		//!	Returns true if the acceleration structure was built with update support.
 		bool allow_update() const { return (build_options_.buildFlags & OPTIX_BUILD_FLAG_ALLOW_UPDATE) != 0; }
 
 		/**
@@ -129,7 +141,7 @@ namespace GLUON_NAMESPACE
 		//!	Internal build helper called by each concrete subclass build() method.
 		GLUON_API void build(ns::Stream & stream, ns::AllocPtr allocator, const std::vector<OptixBuildInput> & build_inputs, BuildOptions build_options);
 
-		//!	Rebuilds the acceleration structure in-place using the last build inputs.
+		//!	Rebuilds the acceleration structure in-place using the existing buffers.
 		GLUON_API void rebuild(ns::Stream & stream, const std::vector<OptixBuildInput> & build_inputs);
 
 		/**
@@ -146,6 +158,7 @@ namespace GLUON_NAMESPACE
 		ns::Array<ns::byte>								output_buffer_;
 		OptixTraversableHandle							traversable_;
 		OptixAccelBuildOptions							build_options_;
+		OptixAccelBufferSizes							buffer_sizes_{};
 		unsigned int									num_sbt_records_ = 0;
 		std::vector<OptixBuildInput>					cached_build_inputs_;
 		const std::shared_ptr<class DeviceContext>		device_ctx_;
