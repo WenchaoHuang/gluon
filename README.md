@@ -25,7 +25,7 @@ Gluon builds on [Nucleus](https://github.com/WenchaoHuang/Nucleus) for CUDA devi
 - Typed BuildInput wrappers that infer buffer format, element count, stride, and index size
 - Raw byte-span BuildInput overloads for padded, interleaved, or application-defined layouts
 - Owned host-side device-address and geometry-flag arrays with safe copy semantics
-- GAS build, rebuild, and refit workflows with cached BuildInput ownership
+- GAS and IAS rebuilds and refits with cached input descriptors
 - Shader binding tables with record counts and strides inferred from typed device spans
 - Typed pipeline launch parameters
 - OptiX denoiser support, including version-dependent temporal and upscaling modes
@@ -184,6 +184,8 @@ gas.build(stream, allocator, scratch, {build_input}, {});
 For scalar triangle indices, the element count must be divisible by three. Gluon groups the values into index triplets and selects the matching OptiX index format. Signed and unsigned integer storage is accepted intentionally; signed values keep their bit pattern and are interpreted through the corresponding unsigned OptiX format.
 
 GAS and IAS operations use caller-owned scratch memory. Each `build()`, `rebuild()`, or `refit()` reuses the entire arena and grows it as needed. Share one arena across sequential operations on the same stream. Use events to order access across streams, and wait for outstanding work before clearing or destroying the arena. The acceleration structure owns its output buffer independently.
+
+An IAS takes its instance count from the device span. Omit the span or pass a zero-length span to `rebuild()` or `refit()` to reuse the last successfully submitted address and count. Keep the instance buffer alive while in use. A refit must preserve the instance count and topology.
 
 The same typed pattern is available for the other primitive families:
 

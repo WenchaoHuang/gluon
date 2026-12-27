@@ -51,7 +51,8 @@ namespace GLUON_NAMESPACE
 	 *	@note		Rebuild preserves the output allocation and user header. Scratch grows as needed.
 	 *				If the new output would exceed output_capacity(), rebuild throws
 	 *				OPTIX_ERROR_INVALID_OPERATION. Use build() to allocate a larger output buffer.
-	 *	@note		GAS calls without inputs reuse the last successfully submitted inputs.
+	 *	@note		For both GAS and IAS, rebuild and refit with an empty input span reuse
+	 *				the last successfully submitted inputs.
 	 *				The application owns the GPU buffers referenced by those inputs.
 	 *	@note		Build, rebuild and refit reuse the entire caller-provided ScratchArena.
 	 *				Keep its storage alive until the GPU finishes. Order reuse on the same stream
@@ -151,7 +152,7 @@ namespace GLUON_NAMESPACE
 		//!	Internal build helper called by each concrete subclass build() method.
 		GLUON_API void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const OptixBuildInput> build_inputs, BuildOptions build_options);
 
-		//!	Rebuilds in-place and returns true if submitted. An empty span reuses the cached GAS inputs.
+		//!	Rebuilds in-place and returns true if submitted. An empty span reuses the cached inputs.
 		GLUON_API bool rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const OptixBuildInput> build_inputs);
 
 		/**
@@ -453,25 +454,39 @@ namespace GLUON_NAMESPACE
 		explicit InstAccelStruct(std::shared_ptr<class DeviceContext> device_ctx) : AccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the IAS from device-side instances.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances, size_t num_instances, BuildOptions build_options)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances, BuildOptions build_options)
 		{
-			std::vector<OptixBuildInput> inputs{ this->makeBuildInput(instances, num_instances) };
+			std::vector<OptixBuildInput> inputs{ this->make_build_input(instances) };
 			AccelStruct::build(stream, allocator, scratch, inputs, build_options);
 			cached_build_inputs_.swap(inputs);
 		}
 
-		//!	@brief	Rebuilds the IAS in-place from device-side instances.
-		void rebuild(ns::Stream & stream, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances, size_t num_instances)
+		//!	@brief	Rebuilds the IAS in-place, reusing the cached instance span by default.
+		void rebuild(ns::Stream & stream, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances = {})
 		{
-			const auto input = this->makeBuildInput(instances, num_instances);
+			if (instances.size() == 0)
+			{
+				AccelStruct::rebuild(stream, scratch, {});
+				return;
+			}
+
+			const auto input = this->make_build_input(instances);
+
 			if (AccelStruct::rebuild(stream, scratch, { input }))
 				cached_build_inputs_[0] = input;
 		}
 
-		//!	@brief	Refits the IAS from device-side instances.
-		void refit(ns::Stream & stream, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances, size_t num_instances)
+		//!	@brief	Refits the IAS with the same instance count, reusing the cached instance span by default.
+		void refit(ns::Stream & stream, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances = {})
 		{
-			const auto input = this->makeBuildInput(instances, num_instances);
+			if (instances.size() == 0)
+			{
+				AccelStruct::refit(stream, scratch, cached_build_inputs_);
+				return;
+			}
+
+			const auto input = this->make_build_input(instances);
+
 			if (AccelStruct::refit(stream, scratch, { input }))
 				cached_build_inputs_[0] = input;
 		}
@@ -479,12 +494,12 @@ namespace GLUON_NAMESPACE
 	private:
 
 		//!	@brief	Helper function to convert instance build input to the generic `OptixBuildInput` format.
-		OptixBuildInput makeBuildInput(dev::Span<const OptixInstance> instances, size_t num_instances)
+		OptixBuildInput make_build_input(dev::Span<const OptixInstance> instances)
 		{
 			OptixBuildInput input = {};
 			input.type = OPTIX_BUILD_INPUT_TYPE_INSTANCES;
 			input.instanceArray.instances = (CUdeviceptr)instances.data();
-			input.instanceArray.numInstances = static_cast<unsigned int>(num_instances);
+			input.instanceArray.numInstances = static_cast<unsigned int>(instances.size());
 			input.instanceArray.instanceStride = sizeof(OptixInstance);
 			return input;
 		}

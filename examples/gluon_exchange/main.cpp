@@ -176,7 +176,7 @@ int main(int argc, char ** argv)
 	ns::Array<OptixInstance> objects(allocator, 2);
 	stream.copy(objects.span(), instances);
 	gluon::InstAccelStruct scene(context);
-	scene.build(stream, allocator, scratch, objects.cspan(), objects.size(), {});
+	scene.build(stream, allocator, scratch, objects.cspan(), {});
 	stream.sync();
 	scratch.clear();
 

@@ -162,7 +162,7 @@ void test_accel_struct()
 	assert(large.build_scratch_size() == accel_struct_triangle->build_scratch_size());
 	assert(large.update_scratch_size() == accel_struct_triangle->update_scratch_size());
 
-	//	IAS rebuilds use the supplied instance count and preserve the original capacity.
+	//	IAS rebuilds use the instance span's size and preserve the original capacity.
 	OptixInstance instance = {};
 	instance.transform[0] = instance.transform[5] = instance.transform[10] = 1.0f;
 	instance.visibilityMask = 255;
@@ -170,14 +170,25 @@ void test_accel_struct()
 	const std::vector<OptixInstance> instances(256, instance);
 	ns::Array<OptixInstance> dev_instances(allocator, instances.size());
 	stream.copy(dev_instances.span(), instances);
-	inst_accel_struct->build(stream, allocator, scratch, dev_instances.cspan(), instances.size(), options);
+	inst_accel_struct->build(stream, allocator, scratch, dev_instances.cspan(), options);
 	assert(scratch.used() == inst_accel_struct->build_scratch_size());
 	const size_t inst_capacity = inst_accel_struct->output_capacity();
-	inst_accel_struct->rebuild(stream, scratch, dev_instances.cspan(), 1);
+	inst_accel_struct->rebuild(stream, scratch, dev_instances.cspan().first(0));
+	assert(inst_accel_struct->required_output_size() == inst_capacity);
+	inst_accel_struct->rebuild(stream, scratch, dev_instances.cspan().first(1));
 	assert(scratch.used() == inst_accel_struct->build_scratch_size());
-	assert(inst_accel_struct->required_output_size() < inst_capacity);
+	const size_t single_instance_size = inst_accel_struct->required_output_size();
+	assert(single_instance_size < inst_capacity);
 	assert(inst_accel_struct->output_capacity() == inst_capacity);
-	inst_accel_struct->refit(stream, scratch, dev_instances.cspan(), 1);
+	inst_accel_struct->refit(stream, scratch);
+	assert(scratch.used() == inst_accel_struct->update_scratch_size());
+
+	//	A refit can switch instance buffers while keeping the same instance count.
+	inst_accel_struct->refit(stream, scratch, dev_instances.cspan().last(1));
+	inst_accel_struct->rebuild(stream, scratch);
+	assert(scratch.used() == inst_accel_struct->build_scratch_size());
+	assert(inst_accel_struct->required_output_size() == single_instance_size);
+	inst_accel_struct->refit(stream, scratch, dev_instances.cspan().first(0));
 	assert(scratch.used() == inst_accel_struct->update_scratch_size());
 
 	const OptixAabb bounds[] = { { 0, 0, 0, 1, 1, 1 } };

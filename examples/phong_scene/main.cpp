@@ -476,7 +476,7 @@ int main()
 	//	Build IAS
 	gluon::InstAccelStruct ias(device_ctx);
 	gluon::AccelStruct::BuildOptions ias_build_options = {};
-	ias.build(stream, allocator, scratch, dev_instances.span(), instances.size(), ias_build_options);
+	ias.build(stream, allocator, scratch, dev_instances.span(), ias_build_options);
 
 	//	========================================================================
 	//	SBT (Shader Binding Table) setup
