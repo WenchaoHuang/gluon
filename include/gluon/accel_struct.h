@@ -138,8 +138,7 @@ namespace GLUON_NAMESPACE
 		 *				and its structure is defined by the user. It can be used directly on device-side
 		 *				kernels without copying back to host.
 		 *
-		 *	@example	auto geoBuffer = reinterpret_cast<const GeoBuffer*>(optixGetGASPointerFromHandle(optixGetGASTraversableHandle()) - headerSizeInBytes);
-		 *	@note		API `optixGetGASPointerFromHandle` requires `OPTIX_VERSION >= 8.1.0`.
+		 *	@see		GeomAccelStruct::gas_header() for a typed view of this buffer.
 		 *
 		 */
 		dev::Span<unsigned char> gas_header_buffer()
@@ -196,6 +195,19 @@ namespace GLUON_NAMESPACE
 
 		//!	Returns the total number of SBT records declared by all GAS build inputs, or zero before build.
 		unsigned int num_sbt_records() const { return num_sbt_records_; }
+
+		/**
+		 *	@brief		Returns the device pointer to the GAS header, or nullptr if no header was reserved.
+		 *	@note		Set BuildOptions::header_size to sizeof(Type) and use the same type in the hit program.
+		 *	@see		gluon::gas_header() in accel_struct.cuh.
+		 */
+		template<typename Type> Type * gas_header() noexcept
+		{
+			static_assert(std::is_trivially_copyable_v<Type>, "GAS headers must be trivially copyable.");
+			static_assert(alignof(Type) <= OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT, "GAS header alignment exceeds the OptiX buffer alignment.");
+
+			return reinterpret_cast<Type*>(this->gas_header_buffer().data());
+		}
 
 	protected:
 

@@ -154,8 +154,18 @@ void test_accel_struct()
 	stream.copy(&marker, header, 1).sync();
 	assert(marker == 0x5a);
 
-	large.build(stream, allocator, scratch, { first, first }, options);
+	//	A typed header occupies the start of the aligned buffer and survives a refit.
+	const unsigned int value = 0x12345678;
+	auto small_header_options = options;
+	small_header_options.header_size = sizeof(value);
+	large.build(stream, allocator, scratch, { first, first }, small_header_options);
+	assert(large.header_size() == OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
+	assert(large.gas_header<unsigned int>() == reinterpret_cast<unsigned int*>(large.gas_header_buffer().data()));
+	stream.copy(large.gas_header<unsigned int>(), &value, 1);
 	large.refit(stream, scratch, { first, first });
+	unsigned int readback = 0;
+	stream.copy(&readback, large.gas_header<unsigned int>(), 1).sync();
+	assert(readback == value);
 	assert(scratch.used() == large.update_scratch_size());
 	assert(large.output_capacity() == large.required_output_size());
 	assert(large.required_output_size() == accel_struct_triangle->required_output_size());
@@ -197,6 +207,7 @@ void test_accel_struct()
 	gluon::BuildInputAabbs custom;
 	custom.set_aabb_buffer(aabbs.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
 	accel_struct_aabb->build(stream, allocator, scratch, { custom }, {});
+	assert(accel_struct_aabb->gas_header<unsigned int>() == nullptr);
 	assert(scratch.used() == accel_struct_aabb->build_scratch_size());
 	assert(accel_struct_aabb->num_sbt_records() == 2);
 	assert(accel_struct_aabb->update_scratch_size() == 0);

@@ -25,8 +25,10 @@
 #include <nucleus/stream.h>
 #include <nucleus/device.h>
 #include <nucleus/runtime.h>
+#include <nucleus/scratch_arena.h>
 
 #include <gluon/pipeline.h>
+#include <gluon/accel_struct.h>
 #include <gluon/device_context.h>
 
 #include <utility>
@@ -175,4 +177,38 @@ void test_pipeline()
 
 	pipeline = {};
 	assert(!pipeline);
+
+#if OPTIX_VERSION >= 80100
+	//	Trace one ray through a sphere whose header spans two OptiX alignment units.
+	const ns::float3 center = { 0, 0, 0 };
+	const float radius = 1.0f;
+	ns::Array<ns::float3> centers(allocator, 1);
+	ns::Array<float> radii(allocator, 1);
+	stream.copy(centers.data(), &center, 1).copy(radii.data(), &radius, 1);
+
+	gluon::BuildInputSpheres spheres;
+	spheres.set_vertex_buffer(centers.cspan()).set_radius_buffer(radii.cspan());
+	gluon::AccelStruct::BuildOptions options = {};
+	options.header_size = sizeof(GasHeader);
+	ns::ScratchArena scratch(allocator);
+	gluon::AccelStructSphere gas(context);
+	gas.build(stream, allocator, scratch, { spheres }, options);
+	assert(gas.header_size() == 2 * OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
+	const GasHeader header = { 73, {} };
+	stream.copy(gas.gas_header<GasHeader>(), &header, 1);
+
+	auto trace = gluon::Program::raygen(module->entry("__raygen__gas_header"));
+	OptixPipelineLinkOptions link_options = {};
+	link_options.maxTraceDepth = 1;
+	gluon::Pipeline header_pipeline(context, { trace, program_ms, program_bi }, pipeline_compile_options, link_options);
+	using TraceRecord = gluon::SbtRecord<OptixTraversableHandle>;
+	const TraceRecord record = { trace->header(), gas.handle() };
+	ns::Array<TraceRecord> dev_trace(allocator, 1);
+	stream.copy(dev_trace.data(), &record, 1);
+	sbt.set_raygen_record(dev_trace.cspan<1>());
+	sbt.set_miss_records(dev_records.subspan(1, 1));
+	sbt.set_hitgroup_records(dev_data_records.subspan(3, 1));
+	header_pipeline.launch(stream, launch_params.cspan(), sbt, 1).copy(&result, output.data(), 1).sync();
+	assert(result == header.value);
+#endif
 }

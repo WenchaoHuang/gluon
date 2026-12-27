@@ -204,6 +204,19 @@ gluon::BuildInputAabbs custom_primitives;
 custom_primitives.set_aabb_buffer(aabb_buffer.span());
 ```
 
+### Typed GAS headers
+
+To store per-GAS metadata, share a trivially copyable header type between the host and the hit program. Set `header_size` to the size of that type. Gluon handles the padding before the OptiX data.
+
+```cpp
+gluon::AccelStruct::BuildOptions options = {};
+options.header_size = sizeof(GeomData);
+gas.build(stream, allocator, scratch, {build_input}, options);
+stream.copy(gas.gas_header<GeomData>(), &geom_data, 1);
+```
+
+Keep `geom_data` alive until the copy completes. With OptiX 8.1 or newer, include `<gluon/accel_struct.cuh>` and call `gluon::gas_header<GeomData>()` in an intersection, any-hit, or closest-hit program to get a `const GeomData*`. Use `gas.gas_header_buffer()` for custom byte layouts.
+
 ### Explicit buffer layouts
 
 Raw overloads accept device byte spans while preserving explicit format, count, stride, and element-size control. This is useful for padded or interleaved storage:

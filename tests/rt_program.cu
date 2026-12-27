@@ -25,6 +25,7 @@
 #include <optix_device.h>
 #include "launch_params.h"
 #include <gluon/macros.h>
+#include <gluon/accel_struct.cuh>
 
 __RT_CONSTANT__ LaunchParams launch_params = {};
 
@@ -38,6 +39,16 @@ __RT_KERNEL__ void __raygen__()
 }
 
 
+#if OPTIX_VERSION >= 80100
+__RT_KERNEL__ void __raygen__gas_header()
+{
+	const auto gas = *reinterpret_cast<const OptixTraversableHandle*>(optixGetSbtDataPointer());
+	optixTrace(gas, float3{ 0, 0, -2 }, float3{ 0, 0, 1 }, 0.0f, 4.0f, 0.0f, 255,
+			   OPTIX_RAY_FLAG_DISABLE_ANYHIT, 0, 1, 0);
+}
+#endif
+
+
 __RT_KERNEL__ void __anyhit__()
 {
 
@@ -46,7 +57,9 @@ __RT_KERNEL__ void __anyhit__()
 
 __RT_KERNEL__ void __closesthit__()
 {
-
+#if OPTIX_VERSION >= 80100
+	launch_params.output[0] = gluon::gas_header<GasHeader>()->value;
+#endif
 }
 
 

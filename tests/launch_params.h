@@ -22,6 +22,13 @@
 #pragma once
 
 #include <nucleus/dev_span.h>
+#include <optix_types.h>
+
+struct GasHeader
+{
+	int value;
+	unsigned char data[OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT];
+};
 
 struct LaunchParams
 {
