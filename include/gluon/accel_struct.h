@@ -110,7 +110,7 @@ namespace GLUON_NAMESPACE
 		size_t required_output_size() const { return buffer_sizes_.outputSizeInBytes; }
 
 		//!	Returns the refit scratch bytes for the current layout, or zero if updates were disabled.
-		size_t update_scratch_size() const { return buffer_sizes_.tempUpdateSizeInBytes; }
+		size_t update_scratch_size() const { return this->allow_update() ? buffer_sizes_.tempUpdateSizeInBytes : 0; }
 
 		//!	Returns the allocated output capacity in bytes, excluding the aligned user header.
 		size_t output_capacity() const { return output_buffer_.size_bytes() - header_size_; }

@@ -85,6 +85,12 @@ void test_accel_struct()
 	first.set_vertex_buffer(vertices.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
 	second = first;
 	second.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 3);
+
+	gluon::AccelStructTriangle static_triangle(device_ctx);
+	static_triangle.build(stream, allocator, scratch, { first }, { .build_flags = OPTIX_BUILD_FLAG_PREFER_FAST_TRACE });
+	assert(!static_triangle.allow_update());
+	assert(static_triangle.update_scratch_size() == 0);
+
 	constexpr gluon::AccelStruct::BuildOptions options = {
 		.header_size = OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT + 1,
 		.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE
@@ -101,6 +107,7 @@ void test_accel_struct()
 	assert(accel_struct_triangle->num_sbt_records() == 4);
 	submitted = accel_struct_triangle->refit(stream, scratch);
 	assert(submitted);
+	assert(scratch.used() == accel_struct_triangle->update_scratch_size());
 	assert(accel_struct_triangle->num_sbt_records() == 4);
 
 	const std::vector<ns::uint3> faces(4096, { 0, 1, 2 });
@@ -265,6 +272,7 @@ void test_accel_struct()
 	static_ias.build(stream, allocator, scratch, dev_instances.cspan().first(1));
 	assert(static_ias.header_size() == 0);
 	assert(!static_ias.allow_update());
+	assert(static_ias.update_scratch_size() == 0);
 	submitted = static_ias.refit(stream, scratch);
 	assert(!submitted);
 	submitted = static_ias.refit(stream, scratch, dev_instances.cspan().last(1));
@@ -291,11 +299,13 @@ void test_accel_struct()
 	submitted = accel_struct_aabb->rebuild(stream, scratch);
 	assert(submitted);
 	assert(accel_struct_aabb->num_sbt_records() == 2);
+	assert(accel_struct_aabb->update_scratch_size() == 0);
 
 	gluon::AccelStructAabb updatable_aabb(device_ctx);
 	updatable_aabb.build(stream, allocator, scratch, { custom }, options);
 	submitted = updatable_aabb.refit(stream, scratch);
 	assert(submitted);
+	assert(scratch.used() == updatable_aabb.update_scratch_size());
 
 #if OPTIX_VERSION >= 70100
 	auto accel_struct_curve = std::make_unique<gluon::AccelStructCurve>(device_ctx);
@@ -306,6 +316,12 @@ void test_accel_struct()
 	gluon::BuildInputCurves curves;
 	curves.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
 	curves.set_vertex_buffers(vertices.cspan()).set_width_buffer(radii.cspan()).set_index_buffer(offsets.cspan());
+
+	gluon::AccelStructCurve static_curve(device_ctx);
+	static_curve.build(stream, allocator, scratch, { curves });
+	assert(!static_curve.allow_update());
+	assert(static_curve.update_scratch_size() == 0);
+
 	accel_struct_curve->build(stream, allocator, scratch, { curves, curves }, options);
 	submitted = accel_struct_curve->rebuild(stream, scratch);
 	assert(submitted);
@@ -320,6 +336,12 @@ void test_accel_struct()
 	gluon::BuildInputSpheres spheres;
 	spheres.set_vertex_buffer(vertices.cspan()).set_radius_buffer(radii.cspan());
 	spheres.set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
+
+	gluon::AccelStructSphere static_sphere(device_ctx);
+	static_sphere.build(stream, allocator, scratch, { spheres });
+	assert(!static_sphere.allow_update());
+	assert(static_sphere.update_scratch_size() == 0);
+
 	accel_struct_sphere->build(stream, allocator, scratch, { spheres }, options);
 	submitted = accel_struct_sphere->rebuild(stream, scratch);
 	assert(submitted);
