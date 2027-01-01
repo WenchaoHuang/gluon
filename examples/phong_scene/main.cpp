@@ -114,7 +114,7 @@ static void build_triangle_gas(gluon::AccelStructTriangle & accel_struct,
 	build_input.set_index_buffer(index_buffer.span());
 	build_input.set_vertex_buffer(vertex_buffer.span());
 
-	accel_struct.build(stream, allocator, scratch, { build_input }, {});
+	accel_struct.build(stream, allocator, scratch, { build_input });
 }
 
 /*********************************************************************************
@@ -143,7 +143,7 @@ static void build_sphere_gas(gluon::AccelStructSphere & accel_struct,
 	buildInput.set_vertex_buffer(center_buffer.span());
 	buildInput.set_radius_buffer(radius_buffer.span());
 
-	accel_struct.build(stream, allocator, scratch, { buildInput }, {});
+	accel_struct.build(stream, allocator, scratch, { buildInput });
 }
 
 /*********************************************************************************
@@ -187,7 +187,7 @@ static void build_curve_gas(gluon::AccelStructCurve & accelStruct,
 	build_input.set_width_buffer(curve_width_buffer.span());
 	build_input.set_index_buffer(curve_index_buffer.span());
 
-	accelStruct.build(stream, allocator, scratch, { build_input }, {});
+	accelStruct.build(stream, allocator, scratch, { build_input });
 }
 
 /*********************************************************************************
@@ -229,7 +229,7 @@ static void build_aabb_gas(gluon::AccelStructAabb & accelStruct,
 	gluon::BuildInputAabbs build_input;
 	build_input.set_aabb_buffer(aabb_buffer.span());
 
-	accelStruct.build(stream, allocator, scratch, { build_input }, {});
+	accelStruct.build(stream, allocator, scratch, { build_input });
 }
 
 /*********************************************************************************
@@ -444,8 +444,7 @@ int main()
 
 	//	Build IAS
 	gluon::InstAccelStruct ias(device_ctx);
-	gluon::AccelStruct::BuildOptions ias_build_options = {};
-	ias.build(stream, allocator, scratch, dev_instances.span(), ias_build_options);
+	ias.build(stream, allocator, scratch, dev_instances.span());
 
 	//	========================================================================
 	//	SBT (Shader Binding Table) setup

@@ -45,6 +45,12 @@ void test_accel_struct()
 	auto & stream = device->default_stream();
 	ns::ScratchArena scratch(allocator);
 
+	constexpr gluon::AccelStruct::BuildOptions defaults;
+	static_assert(defaults.header_size == 0);
+	static_assert(defaults.build_flags == OPTIX_BUILD_FLAG_NONE);
+	static_assert(defaults.motion_options.numKeys == 0 && defaults.motion_options.flags == OPTIX_MOTION_FLAG_NONE);
+	static_assert(defaults.motion_options.timeBegin == 0.0f && defaults.motion_options.timeEnd == 0.0f);
+
 	//	Accel structs can be directly constructed by passing a device context.
 	auto inst_accel_struct = std::make_unique<gluon::InstAccelStruct>(device_ctx);
 	auto accel_struct_aabb = std::make_unique<gluon::AccelStructAabb>(device_ctx);
@@ -79,9 +85,10 @@ void test_accel_struct()
 	first.set_vertex_buffer(vertices.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
 	second = first;
 	second.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 3);
-	gluon::AccelStruct::BuildOptions options = {};
-	options.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE;
-	options.header_size = OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT + 1;
+	constexpr gluon::AccelStruct::BuildOptions options = {
+		.header_size = OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT + 1,
+		.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE
+	};
 	submitted = accel_struct_triangle->rebuild(stream, scratch, { first, second });
 	assert(!submitted);
 	accel_struct_triangle->build(stream, allocator, scratch, { first, second }, options);
@@ -179,9 +186,10 @@ void test_accel_struct()
 
 	//	A typed header occupies the start of the aligned buffer and survives a refit.
 	const unsigned int value = 0x12345678;
-	auto small_header_options = options;
-	small_header_options.header_size = sizeof(value);
-	large.build(stream, allocator, scratch, { first, first }, small_header_options);
+	large.build(stream, allocator, scratch, { first, first }, {
+		.header_size = sizeof(value),
+		.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE
+	});
 	assert(large.header_size() == OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
 	assert(large.gas_header<unsigned int>() == reinterpret_cast<unsigned int*>(large.gas_header_buffer().data()));
 	stream.copy(large.gas_header<unsigned int>(), &value, 1);
@@ -254,7 +262,9 @@ void test_accel_struct()
 
 	//	A built IAS without update support skips refits with either cached or supplied instances.
 	gluon::InstAccelStruct static_ias(device_ctx);
-	static_ias.build(stream, allocator, scratch, dev_instances.cspan().first(1), {});
+	static_ias.build(stream, allocator, scratch, dev_instances.cspan().first(1));
+	assert(static_ias.header_size() == 0);
+	assert(!static_ias.allow_update());
 	submitted = static_ias.refit(stream, scratch);
 	assert(!submitted);
 	submitted = static_ias.refit(stream, scratch, dev_instances.cspan().last(1));
@@ -265,7 +275,8 @@ void test_accel_struct()
 	stream.copy(aabbs.span(), bounds);
 	gluon::BuildInputAabbs custom;
 	custom.set_aabb_buffer(aabbs.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
-	accel_struct_aabb->build(stream, allocator, scratch, { custom }, {});
+	accel_struct_aabb->build(stream, allocator, scratch, { custom });
+	assert(!accel_struct_aabb->allow_update());
 	assert(accel_struct_aabb->gas_header<unsigned int>() == nullptr);
 	assert(scratch.used() == accel_struct_aabb->build_scratch_size());
 	assert(accel_struct_aabb->num_sbt_records() == 2);

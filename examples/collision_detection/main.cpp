@@ -97,10 +97,8 @@ int main()
 	gluon::BuildInputAabbs build_input;
 	build_input.set_aabb_buffer(aabb_buffer.span());
 
-	gluon::AccelStruct::BuildOptions build_options = { .header_size = 200 };
-
 	ns::ScratchArena scratch(allocator);
-	accel_struct.build(stream, allocator, scratch, { build_input }, build_options);
+	accel_struct.build(stream, allocator, scratch, { build_input }, { .header_size = 200 });
 
 	//	launch parameters
 	LaunchParams host_launch_params = {};

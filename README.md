@@ -188,8 +188,10 @@ build_input.set_index_buffer(indices.span());
 
 ns::ScratchArena scratch(allocator);
 gluon::AccelStructTriangle gas(context);
-gas.build(stream, allocator, scratch, {build_input}, {});
+gas.build(stream, allocator, scratch, {build_input});
 ```
+
+For both GAS and IAS, omitting `BuildOptions` gives a zero-byte header, `OPTIX_BUILD_FLAG_NONE`, and zero-initialized motion options. To enable refitting, pass `{ .build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE }` as the last argument.
 
 For scalar triangle indices, the element count must be divisible by three. Gluon groups the values into index triplets and selects the matching OptiX index format. Signed and unsigned integer storage is accepted intentionally; signed values keep their bit pattern and are interpreted through the corresponding unsigned OptiX format.
 
@@ -239,9 +241,7 @@ The three rows map object coordinates to world coordinates. The last column supp
 To store per-GAS metadata, share a trivially copyable header type between the host and the hit program. Set `header_size` to the size of that type. Gluon handles the padding before the OptiX data.
 
 ```cpp
-gluon::AccelStruct::BuildOptions options = {};
-options.header_size = sizeof(GeomData);
-gas.build(stream, allocator, scratch, {build_input}, options);
+gas.build(stream, allocator, scratch, {build_input}, { .header_size = sizeof(GeomData) });
 stream.copy(gas.gas_header<GeomData>(), &geom_data, 1);
 ```
 

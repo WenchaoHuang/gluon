@@ -222,12 +222,11 @@ void test_pipeline()
 
 	gluon::BuildInputSpheres spheres;
 	spheres.set_vertex_buffer(centers.cspan()).set_radius_buffer(radii.cspan());
-	gluon::AccelStruct::BuildOptions options = {};
-	options.header_size = sizeof(GasHeader);
 	ns::ScratchArena scratch(allocator);
 	gluon::AccelStructSphere gas(context);
-	gas.build(stream, allocator, scratch, { spheres }, options);
+	gas.build(stream, allocator, scratch, { spheres }, { .header_size = sizeof(GasHeader) });
 	assert(gas.header_size() == 2 * OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
+	assert(!gas.allow_update());
 	const GasHeader header = { 73, {} };
 	stream.copy(gas.gas_header<GasHeader>(), &header, 1);
 

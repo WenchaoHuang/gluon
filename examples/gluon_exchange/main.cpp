@@ -129,7 +129,7 @@ int main(int argc, char ** argv)
 	spheres.set_vertex_buffer(positions.cspan()).set_radius_buffer(radii.cspan(), true);
 	gluon::AccelStructSphere sphere_gas(context);
 	ns::ScratchArena scratch(allocator);
-	sphere_gas.build(stream, allocator, scratch, { spheres }, {});
+	sphere_gas.build(stream, allocator, scratch, { spheres });
 
 	// A quadratic segment reads three consecutive points. Skip two indices at each strand boundary.
 	std::vector<float3> points;
@@ -154,7 +154,7 @@ int main(int argc, char ** argv)
 	curves.set_curve_type(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
 	curves.set_vertex_buffers(vertices.cspan()).set_width_buffer(thickness.cspan()).set_index_buffer(starts.cspan());
 	gluon::AccelStructCurve curve_gas(context);
-	curve_gas.build(stream, allocator, scratch, { curves }, {});
+	curve_gas.build(stream, allocator, scratch, { curves });
 
 	OptixInstance instances[] = { gluon::make_instance(sphere_gas.handle()), gluon::make_instance(curve_gas.handle()) };
 	instances[1].instanceId = 1;
@@ -163,7 +163,7 @@ int main(int argc, char ** argv)
 	ns::Array<OptixInstance> objects(allocator, 2);
 	stream.copy(objects.span(), instances);
 	gluon::InstAccelStruct scene(context);
-	scene.build(stream, allocator, scratch, objects.cspan(), {});
+	scene.build(stream, allocator, scratch, objects.cspan());
 	stream.sync();
 	scratch.clear();
 

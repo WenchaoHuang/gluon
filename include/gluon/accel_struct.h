@@ -89,9 +89,9 @@ namespace GLUON_NAMESPACE
 		//	Struct encapsulating build options for acceleration structure construction.
 		struct BuildOptions
 		{
-			size_t					header_size;
-			OptixBuildFlags			build_flags;
-			OptixMotionOptions		motion_options;
+			size_t					header_size = 0;
+			OptixBuildFlags			build_flags = OPTIX_BUILD_FLAG_NONE;
+			OptixMotionOptions		motion_options = {};
 		};
 
 		//	Returns true if the acceleration structure has not been built yet.
@@ -313,7 +313,7 @@ namespace GLUON_NAMESPACE
 		explicit AccelStructTriangle(std::shared_ptr<class DeviceContext> device_ctx) : GeomAccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the triangle GAS from the supplied build inputs.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const BuildInputTriangles> build_inputs, BuildOptions build_options)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const BuildInputTriangles> build_inputs, BuildOptions build_options = {})
 		{
 			this->build_geometry(stream, allocator, scratch, triangle_build_inputs_, build_inputs, build_options);
 		}
@@ -349,7 +349,7 @@ namespace GLUON_NAMESPACE
 		explicit AccelStructAabb(std::shared_ptr<class DeviceContext> device_ctx) : GeomAccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the AABB GAS from the supplied build inputs.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const BuildInputAabbs> build_inputs, BuildOptions build_options)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const BuildInputAabbs> build_inputs, BuildOptions build_options = {})
 		{
 			this->build_geometry(stream, allocator, scratch, aabb_build_inputs_, build_inputs, build_options);
 		}
@@ -389,7 +389,7 @@ namespace GLUON_NAMESPACE
 		explicit AccelStructCurve(std::shared_ptr<class DeviceContext> device_ctx) : GeomAccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the curve GAS from the supplied build inputs.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const BuildInputCurves> build_inputs, BuildOptions build_options)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const BuildInputCurves> build_inputs, BuildOptions build_options = {})
 		{
 			this->build_geometry(stream, allocator, scratch, curve_build_inputs_, build_inputs, build_options);
 		}
@@ -430,7 +430,7 @@ namespace GLUON_NAMESPACE
 		explicit AccelStructSphere(std::shared_ptr<class DeviceContext> device_ctx) : GeomAccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the sphere GAS from the supplied build inputs.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const BuildInputSpheres> build_inputs, BuildOptions build_options)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, ns::Span<const BuildInputSpheres> build_inputs, BuildOptions build_options = {})
 		{
 			this->build_geometry(stream, allocator, scratch, sphere_build_inputs_, build_inputs, build_options);
 		}
@@ -467,7 +467,7 @@ namespace GLUON_NAMESPACE
 		explicit InstAccelStruct(std::shared_ptr<class DeviceContext> device_ctx) : AccelStruct(std::move(device_ctx)) {}
 
 		//!	@brief	Builds the IAS from device-side instances.
-		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances, BuildOptions build_options)
+		void build(ns::Stream & stream, ns::AllocPtr allocator, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances, BuildOptions build_options = {})
 		{
 			std::vector<OptixBuildInput> inputs{ this->make_build_input(instances) };
 			AccelStruct::build(stream, allocator, scratch, inputs, build_options);
