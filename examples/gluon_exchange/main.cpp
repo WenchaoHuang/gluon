@@ -38,6 +38,7 @@
 #include <nucleus/image_2d.h>
 #include <nucleus/scratch_arena.h>
 
+#include <gluon/instance.h>
 #include <gluon/pipeline.h>
 #include <gluon/sbt_record.h>
 #include <gluon/accel_struct.h>
@@ -77,18 +78,6 @@ static void set_camera(LaunchParams & params, float phase)
 	params.phase = phase;
 	params.progress = 0.5f + 0.42f * asinf(0.99f * sinf(phase)) / asinf(0.99f);
 	params.packet = filament(params.progress, 0);
-}
-
-
-static OptixInstance instance(OptixTraversableHandle handle, unsigned int hit_record)
-{
-	OptixInstance result = {};
-	result.transform[0] = result.transform[5] = result.transform[10] = 1.0f;
-	result.visibilityMask = 255;
-	result.instanceId = hit_record;
-	result.sbtOffset = hit_record;
-	result.traversableHandle = handle;
-	return result;
 }
 
 
@@ -172,7 +161,10 @@ int main(int argc, char ** argv)
 	gluon::AccelStructCurve curve_gas(context);
 	curve_gas.build(stream, allocator, scratch, { curves }, {});
 
-	const OptixInstance instances[] = { instance(sphere_gas.handle(), 0), instance(curve_gas.handle(), 1) };
+	OptixInstance instances[] = { gluon::make_instance(sphere_gas.handle()), gluon::make_instance(curve_gas.handle()) };
+	instances[1].instanceId = 1;
+	instances[1].sbtOffset = 1;
+
 	ns::Array<OptixInstance> objects(allocator, 2);
 	stream.copy(objects.span(), instances);
 	gluon::InstAccelStruct scene(context);

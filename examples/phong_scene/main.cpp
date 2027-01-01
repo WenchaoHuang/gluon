@@ -33,6 +33,7 @@
 #include <nucleus/dev_span.h>
 #include <nucleus/scratch_arena.h>
 
+#include <gluon/instance.h>
 #include <gluon/pipeline.h>
 #include <gluon/sbt_record.h>
 #include <gluon/accel_struct.h>
@@ -429,45 +430,19 @@ int main()
 	//	Build Instance Acceleration Structure (IAS) - uses all GAS types
 	//	========================================================================
 
-	//	Define instance transforms (identity for simplicity)
-	auto make_identity_transform = []()
-	{
-		float transform[12] = {
-			1.0f, 0.0f, 0.0f, 0.0f,
-			0.0f, 1.0f, 0.0f, 0.0f,
-			0.0f, 0.0f, 1.0f, 0.0f,
-		};
-		OptixInstance inst = {};
-		memcpy(inst.transform, transform, sizeof(transform));
-		inst.visibilityMask = 255;
-		return inst;
+	//	Instance order matches the four hitgroup records below.
+	std::vector<OptixInstance> instances = {
+		gluon::make_instance(triangle_gas.handle()),
+		gluon::make_instance(sphere_gas.handle()),
+		gluon::make_instance(curve_gas.handle()),
+		gluon::make_instance(aabb_gas.handle())
 	};
 
-	std::vector<OptixInstance> instances(4);
-
-	//	Instance 0: Triangle ground plane
-	instances[0] = make_identity_transform();
-	instances[0].instanceId = 0;
-	instances[0].sbtOffset = 0;		//	hitgroup index 0
-	instances[0].traversableHandle = triangle_gas.handle();
-
-	//	Instance 1: Spheres
-	instances[1] = make_identity_transform();
-	instances[1].instanceId = 1;
-	instances[1].sbtOffset = 1;		//	hitgroup index 1
-	instances[1].traversableHandle = sphere_gas.handle();
-
-	//	Instance 2: Curves
-	instances[2] = make_identity_transform();
-	instances[2].instanceId = 2;
-	instances[2].sbtOffset = 2;		//	hitgroup index 2
-	instances[2].traversableHandle = curve_gas.handle();
-
-	//	Instance 3: AABB custom primitives
-	instances[3] = make_identity_transform();
-	instances[3].instanceId = 3;
-	instances[3].sbtOffset = 3;		//	hitgroup index 3
-	instances[3].traversableHandle = aabb_gas.handle();
+	for (unsigned int i = 0; i < instances.size(); ++i)
+	{
+		instances[i].instanceId = i;
+		instances[i].sbtOffset = i;
+	}
 
 	//	Upload instances to device
 	ns::Array<OptixInstance> dev_instances(allocator, instances.size());

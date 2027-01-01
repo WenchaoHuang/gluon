@@ -54,6 +54,7 @@ namespace GLUON_NAMESPACE
 	class BuildInputTriangles;
 
 	struct NS_ALIGN(16) Color4f { float r, g, b, a; };
+	struct NS_ALIGN(16) Mat3x4 { ns::float4 rows[3]; };
 	struct NS_ALIGN(16) Mat4x4 { ns::float4 rows[4]; };
 	struct NS_ALIGN(8) Aabb { ns::float3 lower, upper; };
 

@@ -204,6 +204,24 @@ gluon::BuildInputAabbs custom_primitives;
 custom_primitives.set_aabb_buffer(aabb_buffer.span());
 ```
 
+### Instance transforms
+
+`gluon::make_instance()` returns an `OptixInstance` with an identity transform, visibility mask `0xff`, and zero ID, SBT offset, and flags. Both helpers work in host code and CUDA kernels.
+
+```cpp
+#include <gluon/instance.h>
+
+auto instance = gluon::make_instance(gas.handle());
+const gluon::Mat3x4 transform = { {
+	{ 1, 0, 0, 2 },
+	{ 0, 1, 0, 0 },
+	{ 0, 0, 1, 0 }
+} };
+gluon::set_transform(instance, transform);
+```
+
+The three rows map object coordinates to world coordinates. The last column supplies the translation. For an IAS built with `OPTIX_BUILD_FLAG_ALLOW_UPDATE`, a CUDA kernel can update each instance's transform in place. Call `ias.refit(stream, scratch)` on the same stream after the kernel.
+
 ### Typed GAS headers
 
 To store per-GAS metadata, share a trivially copyable header type between the host and the hit program. Set `header_size` to the size of that type. Gluon handles the padding before the OptiX data.

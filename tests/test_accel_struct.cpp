@@ -26,10 +26,12 @@
 #include <nucleus/runtime.h>
 #include <nucleus/scratch_arena.h>
 
+#include <gluon/instance.h>
 #include <gluon/accel_struct.h>
 #include <gluon/device_context.h>
 
 #include <vector>
+#include <algorithm>
 
 /*********************************************************************************
 ****************************    test_accel_struct    *****************************
@@ -172,11 +174,30 @@ void test_accel_struct()
 	assert(large.build_scratch_size() == accel_struct_triangle->build_scratch_size());
 	assert(large.update_scratch_size() == accel_struct_triangle->update_scratch_size());
 
+	//	The default instance uses an identity transform and all eight visibility bits.
+	auto instance = gluon::make_instance(large.handle());
+	const float identity[] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 };
+	assert(std::ranges::equal(instance.transform, identity));
+	assert(instance.traversableHandle == large.handle());
+	assert(instance.visibilityMask == 0xff);
+	assert(instance.flags == OPTIX_INSTANCE_FLAG_NONE);
+	assert(instance.instanceId == 0 && instance.sbtOffset == 0);
+
+	//	Changing the transform preserves the binding and traversal settings.
+	instance.instanceId = 17;
+	instance.sbtOffset = 2;
+	instance.visibilityMask = 3;
+	instance.flags = OPTIX_INSTANCE_FLAG_DISABLE_ANYHIT;
+	const gluon::Mat3x4 transform = { { { 0, -2, 0, 4 }, { 1, 0, 0, 5 }, { 0, 0, 3, 6 } } };
+	gluon::set_transform(instance, transform);
+	const float expected[] = { 0, -2, 0, 4, 1, 0, 0, 5, 0, 0, 3, 6 };
+	assert(std::ranges::equal(instance.transform, expected));
+	assert(instance.traversableHandle == large.handle());
+	assert(instance.visibilityMask == 3);
+	assert(instance.flags == OPTIX_INSTANCE_FLAG_DISABLE_ANYHIT);
+	assert(instance.instanceId == 17 && instance.sbtOffset == 2);
+
 	//	IAS rebuilds use the instance span's size and preserve the original capacity.
-	OptixInstance instance = {};
-	instance.transform[0] = instance.transform[5] = instance.transform[10] = 1.0f;
-	instance.visibilityMask = 255;
-	instance.traversableHandle = large.handle();
 	const std::vector<OptixInstance> instances(256, instance);
 	ns::Array<OptixInstance> dev_instances(allocator, instances.size());
 	stream.copy(dev_instances.span(), instances);
