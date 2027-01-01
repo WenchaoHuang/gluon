@@ -18,7 +18,8 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-cmake_minimum_required(VERSION 3.18)
+# CMake 3.25.2 added support for CUDA_STANDARD 20 with NVCC 12.0 and newer.
+cmake_minimum_required(VERSION 3.25.2)
 
 # Project name: Gluon
 project(Gluon VERSION 0.1.0 LANGUAGES CXX CUDA)
@@ -128,13 +129,13 @@ source_group("Source Files" FILES ${CMAKE_CURRENT_SOURCE_DIR}/src/pipeline_impl.
 source_group("Source Files" FILES ${CMAKE_CURRENT_SOURCE_DIR}/src/denoiser_impl.h)
 source_group("Source Files" FILES ${CMAKE_CURRENT_SOURCE_DIR}/src/device_context_impl.h)
 
+# Optional: Add examples if enabled
+if(GLUON_BUILD_EXAMPLES)
+	add_subdirectory(examples)
+endif()
+
 # Optional: Add tests if enabled
 if(GLUON_BUILD_TESTS)
 	enable_testing()
 	add_subdirectory(tests)
-endif()
-
-# Optional: Add examples if enabled
-if(GLUON_BUILD_EXAMPLES)
-	add_subdirectory(examples)
 endif()
