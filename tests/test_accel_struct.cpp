@@ -32,6 +32,7 @@
 
 #include <vector>
 #include <algorithm>
+#include <type_traits>
 
 /*********************************************************************************
 ****************************    test_accel_struct    *****************************
@@ -50,6 +51,7 @@ void test_accel_struct()
 	static_assert(defaults.build_flags == OPTIX_BUILD_FLAG_NONE);
 	static_assert(defaults.motion_options.numKeys == 0 && defaults.motion_options.flags == OPTIX_MOTION_FLAG_NONE);
 	static_assert(defaults.motion_options.timeBegin == 0.0f && defaults.motion_options.timeEnd == 0.0f);
+	static_assert(std::is_same_v<decltype(defaults.build_flags), unsigned int>);
 
 	//	Accel structs can be directly constructed by passing a device context.
 	auto inst_accel_struct = std::make_unique<gluon::InstAccelStruct>(device_ctx);
@@ -93,11 +95,12 @@ void test_accel_struct()
 
 	constexpr gluon::AccelStruct::BuildOptions options = {
 		.header_size = OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT + 1,
-		.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE
+		.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE | OPTIX_BUILD_FLAG_PREFER_FAST_TRACE
 	};
 	submitted = accel_struct_triangle->rebuild(stream, scratch, { first, second });
 	assert(!submitted);
 	accel_struct_triangle->build(stream, allocator, scratch, { first, second }, options);
+	assert(accel_struct_triangle->allow_update());
 	assert(accel_struct_triangle->num_sbt_records() == 5);
 	assert(accel_struct_triangle->header_size() == 2 * OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
 	assert(accel_struct_triangle->required_output_size() > 0);
@@ -195,7 +198,7 @@ void test_accel_struct()
 	const unsigned int value = 0x12345678;
 	large.build(stream, allocator, scratch, { first, first }, {
 		.header_size = sizeof(value),
-		.build_flags = OPTIX_BUILD_FLAG_ALLOW_UPDATE
+		.build_flags = options.build_flags
 	});
 	assert(large.header_size() == OPTIX_ACCEL_BUFFER_BYTE_ALIGNMENT);
 	assert(large.gas_header<unsigned int>() == reinterpret_cast<unsigned int*>(large.gas_header_buffer().data()));
@@ -241,6 +244,7 @@ void test_accel_struct()
 	submitted = inst_accel_struct->rebuild(stream, scratch, dev_instances.cspan());
 	assert(!submitted);
 	inst_accel_struct->build(stream, allocator, scratch, dev_instances.cspan(), options);
+	assert(inst_accel_struct->allow_update());
 	assert(scratch.used() == inst_accel_struct->build_scratch_size());
 	const size_t inst_capacity = inst_accel_struct->output_capacity();
 	submitted = inst_accel_struct->rebuild(stream, scratch, dev_instances.cspan().first(0));
@@ -301,8 +305,12 @@ void test_accel_struct()
 	assert(accel_struct_aabb->num_sbt_records() == 2);
 	assert(accel_struct_aabb->update_scratch_size() == 0);
 
+	//	Ignoring the unsupported compaction flag must preserve update support.
+	auto aabb_options = options;
+	aabb_options.build_flags |= OPTIX_BUILD_FLAG_ALLOW_COMPACTION;
 	gluon::AccelStructAabb updatable_aabb(device_ctx);
-	updatable_aabb.build(stream, allocator, scratch, { custom }, options);
+	updatable_aabb.build(stream, allocator, scratch, { custom }, aabb_options);
+	assert(updatable_aabb.allow_update());
 	submitted = updatable_aabb.refit(stream, scratch);
 	assert(submitted);
 	assert(scratch.used() == updatable_aabb.update_scratch_size());

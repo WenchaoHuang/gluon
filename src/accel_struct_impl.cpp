@@ -71,7 +71,7 @@ void AccelStruct::build(ns::Stream & stream, ns::AllocPtr allocator, ns::Scratch
 	//	Strip the flag and warn if the caller passed it anyway.
 	if (build_options.build_flags & OPTIX_BUILD_FLAG_ALLOW_COMPACTION)
 	{
-		build_options.build_flags = OptixBuildFlags(build_options.build_flags & ~OPTIX_BUILD_FLAG_ALLOW_COMPACTION);
+		build_options.build_flags &= ~OPTIX_BUILD_FLAG_ALLOW_COMPACTION;
 
 		NS_WARNING_LOG("OPTIX_BUILD_FLAG_ALLOW_COMPACTION is not supported and will be ignored.");
 	}

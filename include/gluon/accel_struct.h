@@ -90,7 +90,7 @@ namespace GLUON_NAMESPACE
 		struct BuildOptions
 		{
 			size_t					header_size = 0;
-			OptixBuildFlags			build_flags = OPTIX_BUILD_FLAG_NONE;
+			unsigned int			build_flags = OPTIX_BUILD_FLAG_NONE;
 			OptixMotionOptions		motion_options = {};
 		};
 
