@@ -48,6 +48,9 @@ namespace GLUON_NAMESPACE
 	 * 
 	 *	@details	Manages GPU buffer state and implements `build` / `rebuild` / `refit` logic
 	 *				shared by all concrete subclasses.
+	 *	@note		Rebuild and refit return true when submitted to the stream. Both return false
+	 *				for an empty structure. Refit also returns false if updates were disabled.
+	 *				OptiX errors throw OptixResult.
 	 *	@note		Rebuild preserves the output allocation and user header. Scratch grows as needed.
 	 *				If the new output would exceed output_capacity(), rebuild throws
 	 *				OPTIX_ERROR_INVALID_OPERATION. Use build() to allocate a larger output buffer.
@@ -222,40 +225,38 @@ namespace GLUON_NAMESPACE
 			cached_build_inputs_.swap(native);
 		}
 
-		template<typename Type> void rebuild_geometry(ns::Stream & stream, ns::ScratchArena & scratch, std::vector<Type> & cached, ns::Span<const Type> inputs)
+		template<typename Type> bool rebuild_geometry(ns::Stream & stream, ns::ScratchArena & scratch, std::vector<Type> & cached, ns::Span<const Type> inputs)
 		{
 			if (inputs.empty())
-			{
-				AccelStruct::rebuild(stream, scratch, {});
-				return;
-			}
+				return AccelStruct::rebuild(stream, scratch, {});
 
 			std::vector<Type> pending(inputs.begin(), inputs.end());
 			auto native = prepare_build_inputs(pending);
+			const bool submitted = AccelStruct::rebuild(stream, scratch, native);
 
-			if (AccelStruct::rebuild(stream, scratch, native))
+			if (submitted)
 			{
 				cached.swap(pending);
 				cached_build_inputs_.swap(native);
 			}
+			return submitted;
 		}
 
-		template<typename Type> void refit_geometry(ns::Stream & stream, ns::ScratchArena & scratch, std::vector<Type> & cached, ns::Span<const Type> inputs)
+		template<typename Type> bool refit_geometry(ns::Stream & stream, ns::ScratchArena & scratch, std::vector<Type> & cached, ns::Span<const Type> inputs)
 		{
 			if (inputs.empty())
-			{
-				AccelStruct::refit(stream, scratch, cached_build_inputs_);
-				return;
-			}
+				return AccelStruct::refit(stream, scratch, cached_build_inputs_);
 
 			std::vector<Type> pending(inputs.begin(), inputs.end());
 			auto native = prepare_build_inputs(pending);
+			const bool submitted = AccelStruct::refit(stream, scratch, native);
 
-			if (AccelStruct::refit(stream, scratch, native))
+			if (submitted)
 			{
 				cached.swap(pending);
 				cached_build_inputs_.swap(native);
 			}
+			return submitted;
 		}
 
 	private:
@@ -318,15 +319,15 @@ namespace GLUON_NAMESPACE
 		}
 
 		//!	@brief	Rebuilds the triangle GAS from the supplied build inputs.
-		void rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputTriangles> build_inputs = {})
+		bool rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputTriangles> build_inputs = {})
 		{
-			this->rebuild_geometry(stream, scratch, triangle_build_inputs_, build_inputs);
+			return this->rebuild_geometry(stream, scratch, triangle_build_inputs_, build_inputs);
 		}
 
 		//!	@brief	Refits the triangle GAS from the supplied build inputs.
-		void refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputTriangles> build_inputs = {})
+		bool refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputTriangles> build_inputs = {})
 		{
-			this->refit_geometry(stream, scratch, triangle_build_inputs_, build_inputs);
+			return this->refit_geometry(stream, scratch, triangle_build_inputs_, build_inputs);
 		}
 
 	private:
@@ -354,15 +355,15 @@ namespace GLUON_NAMESPACE
 		}
 
 		//!	@brief	Rebuilds the AABB GAS from the supplied build inputs.
-		void rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputAabbs> build_inputs = {})
+		bool rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputAabbs> build_inputs = {})
 		{
-			this->rebuild_geometry(stream, scratch, aabb_build_inputs_, build_inputs);
+			return this->rebuild_geometry(stream, scratch, aabb_build_inputs_, build_inputs);
 		}
 
 		//!	@brief	Refits the AABB GAS from the supplied build inputs.
-		void refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputAabbs> build_inputs = {})
+		bool refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputAabbs> build_inputs = {})
 		{
-			this->refit_geometry(stream, scratch, aabb_build_inputs_, build_inputs);
+			return this->refit_geometry(stream, scratch, aabb_build_inputs_, build_inputs);
 		}
 
 	private:
@@ -394,15 +395,15 @@ namespace GLUON_NAMESPACE
 		}
 
 		//!	@brief	Rebuilds the curve GAS from the supplied build inputs.
-		void rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputCurves> build_inputs = {})
+		bool rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputCurves> build_inputs = {})
 		{
-			this->rebuild_geometry(stream, scratch, curve_build_inputs_, build_inputs);
+			return this->rebuild_geometry(stream, scratch, curve_build_inputs_, build_inputs);
 		}
 
 		//!	@brief	Refits the curve GAS from the supplied build inputs.
-		void refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputCurves> build_inputs = {})
+		bool refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputCurves> build_inputs = {})
 		{
-			this->refit_geometry(stream, scratch, curve_build_inputs_, build_inputs);
+			return this->refit_geometry(stream, scratch, curve_build_inputs_, build_inputs);
 		}
 
 	private:
@@ -435,15 +436,15 @@ namespace GLUON_NAMESPACE
 		}
 
 		//!	@brief	Rebuilds the sphere GAS from the supplied build inputs.
-		void rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputSpheres> build_inputs = {})
+		bool rebuild(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputSpheres> build_inputs = {})
 		{
-			this->rebuild_geometry(stream, scratch, sphere_build_inputs_, build_inputs);
+			return this->rebuild_geometry(stream, scratch, sphere_build_inputs_, build_inputs);
 		}
 
 		//!	@brief	Refits the sphere GAS from the supplied build inputs.
-		void refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputSpheres> build_inputs = {})
+		bool refit(ns::Stream & stream, ns::ScratchArena & scratch, ns::Span<const BuildInputSpheres> build_inputs = {})
 		{
-			this->refit_geometry(stream, scratch, sphere_build_inputs_, build_inputs);
+			return this->refit_geometry(stream, scratch, sphere_build_inputs_, build_inputs);
 		}
 
 	private:
@@ -474,33 +475,33 @@ namespace GLUON_NAMESPACE
 		}
 
 		//!	@brief	Rebuilds the IAS in-place, reusing the cached instance span by default.
-		void rebuild(ns::Stream & stream, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances = {})
+		bool rebuild(ns::Stream & stream, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances = {})
 		{
 			if (instances.size() == 0)
-			{
-				AccelStruct::rebuild(stream, scratch, {});
-				return;
-			}
+				return AccelStruct::rebuild(stream, scratch, {});
 
 			const auto input = this->make_build_input(instances);
+			const bool submitted = AccelStruct::rebuild(stream, scratch, { input });
 
-			if (AccelStruct::rebuild(stream, scratch, { input }))
+			if (submitted)
 				cached_build_inputs_[0] = input;
+
+			return submitted;
 		}
 
 		//!	@brief	Refits the IAS with the same instance count, reusing the cached instance span by default.
-		void refit(ns::Stream & stream, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances = {})
+		bool refit(ns::Stream & stream, ns::ScratchArena & scratch, dev::Span<const OptixInstance> instances = {})
 		{
 			if (instances.size() == 0)
-			{
-				AccelStruct::refit(stream, scratch, cached_build_inputs_);
-				return;
-			}
+				return AccelStruct::refit(stream, scratch, cached_build_inputs_);
 
 			const auto input = this->make_build_input(instances);
+			const bool submitted = AccelStruct::refit(stream, scratch, { input });
 
-			if (AccelStruct::refit(stream, scratch, { input }))
+			if (submitted)
 				cached_build_inputs_[0] = input;
+
+			return submitted;
 		}
 
 	private:

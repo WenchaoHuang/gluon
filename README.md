@@ -195,6 +195,8 @@ For scalar triangle indices, the element count must be divisible by three. Gluon
 
 GAS and IAS operations use caller-owned scratch memory. Each `build()`, `rebuild()`, or `refit()` reuses the entire arena and grows it as needed. Share one arena across sequential operations on the same stream. Use events to order access across streams, and wait for outstanding work before clearing or destroying the arena. The acceleration structure owns its output buffer independently.
 
+`rebuild()` and `refit()` return `true` once the operation is submitted to the stream. GPU execution can still be in progress. Both return `false` before the first build. A refit also returns `false` if the structure was built without `OPTIX_BUILD_FLAG_ALLOW_UPDATE`. Skipped operations preserve the cached inputs. OptiX errors throw `OptixResult`, including `OPTIX_ERROR_INVALID_OPERATION` when a rebuild exceeds the output capacity.
+
 An IAS takes its instance count from the device span. Omit the span or pass a zero-length span to `rebuild()` or `refit()` to reuse the last successfully submitted address and count. Keep the instance buffer alive while in use. A refit must preserve the instance count and topology.
 
 The same typed pattern is available for the other primitive families:
