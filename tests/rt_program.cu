@@ -39,6 +39,14 @@ __RT_KERNEL__ void __raygen__()
 }
 
 
+__RT_KERNEL__ void __raygen__no_params()
+{
+	auto output = *reinterpret_cast<const dev::Span<int>*>(optixGetSbtDataPointer());
+
+	output[optixGetLaunchIndex().x] = 91;
+}
+
+
 #if OPTIX_VERSION >= 80100
 __RT_KERNEL__ void __raygen__gas_header()
 {

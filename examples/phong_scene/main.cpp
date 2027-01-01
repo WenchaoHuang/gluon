@@ -547,7 +547,7 @@ int main()
 	//	Launch
 	//	========================================================================
 
-	pipeline.launch<LaunchParams>(stream, dev_launch_params, sbt, IMAGE_WIDTH, IMAGE_HEIGHT);
+	pipeline.launch(stream, dev_launch_params.cspan<1>(), sbt, IMAGE_WIDTH, IMAGE_HEIGHT);
 	stream.sync();
 	scratch.clear();
 

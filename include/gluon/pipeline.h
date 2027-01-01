@@ -172,9 +172,9 @@ namespace GLUON_NAMESPACE
 
 		/**
 		 *	@brief		Launch the pipeline with the given parameters.
-		 *	@tparam		Type - Type of the pipeline parameter structure.
+		 *	@tparam		Params - Type of the pipeline parameter structure.
 		 *	@param[in]	stream - CUDA stream to enqueue the launch on.
-		 *	@param[in]	pipeline_params - Pointer to the pipeline parameter structure.
+		 *	@param[in]	params - Device span containing one launch parameter structure.
 		 *	@param[in]	sbt - Shader Binding Table that defines program associations (raygen, miss, hit, callable, etc.).
 		 *	@param[in]	width - Launch width in threads.
 		 *	@param[in]	height - Launch height in threads (default = 1).
@@ -184,9 +184,18 @@ namespace GLUON_NAMESPACE
 		 *	@note		Multiple launches may be issued in parallel from multiple threads as long as they target different CUDA streams.
 		 *	@warning	The stream and pipeline must belong to the same device context.
 		 */
-		template<typename Type> ns::Stream & launch(ns::Stream & stream, dev::Span<const Type> pipeline_params, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height = 1, unsigned int depth = 1)
+		template<typename Params> ns::Stream & launch(ns::Stream & stream, dev::Span<const Params, 1> params, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height = 1, unsigned int depth = 1)
 		{
-			this->do_launch(stream, pipeline_params.data(), sizeof(Type), sbt, width, height, depth);
+			this->do_launch(stream, params.data(), sizeof(Params), sbt, width, height, depth);
+
+			return stream;
+		}
+
+
+		//!	@brief		Launch a pipeline compiled without launch parameters.
+		ns::Stream & launch(ns::Stream & stream, const OptixShaderBindingTable & sbt, unsigned int width, unsigned int height = 1, unsigned int depth = 1)
+		{
+			this->do_launch(stream, nullptr, 0, sbt, width, height, depth);
 
 			return stream;
 		}

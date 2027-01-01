@@ -172,7 +172,7 @@ void test_pipeline()
 	assert(pipeline);
 
 	int result = 0;
-	pipeline.launch<LaunchParams>(stream, launch_params, sbt, 1).copy(&result, output.data(), 1).sync();
+	pipeline.launch(stream, launch_params.cspan<1>(), sbt, 1).copy(&result, output.data(), 1).sync();
 	assert(result == 17);
 
 	// The ray generation program reads its own record without tracing rays or invoking callables.
@@ -194,11 +194,23 @@ void test_pipeline()
 	assert(sbt.callablesRecordCount == 0);
 
 	const OptixShaderBindingTable & native_sbt = sbt;
-	pipeline.launch(stream, launch_params.cspan(), native_sbt, 1).copy(&result, output.data(), 1).sync();
+	pipeline.launch(stream, launch_params.cspan<1>(), native_sbt, 1).copy(&result, output.data(), 1).sync();
 	assert(result == 42);
 
 	pipeline = {};
 	assert(!pipeline);
+
+	//	Pass the output buffer through the ray generation record for a pipeline without launch parameters.
+	gluon::PipelineCompiler<> no_params_compiler(context);
+	auto no_params_module = no_params_compiler.create_module(rt_program_optixir);
+	auto no_params_raygen = gluon::Program::raygen(no_params_module->entry("__raygen__no_params"));
+	auto no_params_pipeline = no_params_compiler.link({ no_params_raygen });
+	const auto output_record = no_params_raygen->record(output.span());
+	ns::Array<gluon::SbtRecord<dev::Span<int>>> dev_output_record(allocator, 1);
+	stream.copy(dev_output_record.data(), &output_record, 1);
+	sbt.set_raygen_record(dev_output_record.cspan<1>());
+	no_params_pipeline.launch(stream, sbt, 1).copy(&result, output.data(), 1).sync();
+	assert(result == 91);
 
 #if OPTIX_VERSION >= 80100
 	//	Trace one ray through a sphere whose header spans two OptiX alignment units.
@@ -228,7 +240,7 @@ void test_pipeline()
 	sbt.set_raygen_record(dev_trace.cspan<1>());
 	sbt.set_miss_records(dev_records.subspan(1, 1));
 	sbt.set_hitgroup_records(dev_data_records.subspan(3, 1));
-	header_pipeline.launch(stream, launch_params.cspan(), sbt, 1).copy(&result, output.data(), 1).sync();
+	header_pipeline.launch(stream, launch_params.cspan<1>(), sbt, 1).copy(&result, output.data(), 1).sync();
 	assert(result == header.value);
 #endif
 }

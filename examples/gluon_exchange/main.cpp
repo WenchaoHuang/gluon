@@ -195,7 +195,7 @@ int main(int argc, char ** argv)
 	{
 		set_camera(camera, tau * float(std::fmod(seconds, duration) / duration));
 		stream.copy(params.data(), &camera, 1);
-		pipeline.launch(stream, params.cspan(), sbt, width, height);
+		pipeline.launch(stream, params.cspan<1>(), sbt, width, height);
 		develop(stream, camera, surface, texture, pixels.span());
 		stream.copy(frame, pixels.cspan()).sync();
 	};

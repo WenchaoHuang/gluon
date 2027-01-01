@@ -131,7 +131,7 @@ int main()
 	{
 		ns::ScopedTimer scopedTimer(stream);
 
-		pipeline.launch<LaunchParams>(stream, dev_launch_params, sbt, (int)count);
+		pipeline.launch(stream, dev_launch_params.cspan<1>(), sbt, (int)count);
 
 		future_time_cost = scopedTimer.get_future();
 	}

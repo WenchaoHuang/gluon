@@ -158,8 +158,10 @@ sbt.set_raygen_record(table.subspan<1>(0));
 sbt.set_miss_records(table.subspan(1, 1));
 sbt.set_hitgroup_records(table.subspan(2));
 
-pipeline.launch(stream, params.cspan(), sbt, width, height).sync();
+pipeline.launch(stream, params.cspan<1>(), sbt, width, height).sync();
 ```
+
+Pass a fixed-size device span of one launch parameter structure, such as `params.cspan<1>()`. For a pipeline compiled without launch parameters, use `pipeline.launch(stream, sbt, width, height)`. Both overloads return the stream.
 
 Every launch requires a ray generation record. Pass `nullptr` to clear an exception, miss, hitgroup, or callable binding that the launch will not use. A zero-length span also clears a record array.
 
