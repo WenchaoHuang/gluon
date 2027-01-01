@@ -25,7 +25,6 @@
 #include <vector>
 #include <optix.h>
 #include <concepts>
-#include <algorithm>
 #include <type_traits>
 #include <nucleus/span.h>
 #include <nucleus/dev_span.h>
@@ -234,8 +233,7 @@ namespace GLUON_NAMESPACE
 		/**
 		 *	@brief		Set typed SBT index offsets and infer element size and stride.
 		 *	@param[in]	offsets - A span of raw integer types representing the SBT index offsets.
-		 *	@note		This function deliberately does not change `numSbtRecords`; geometry flags
-		 *				and the SBT record count are configured together by `setGeometryFlags()`.
+		 *	@note		Use `set_geometry_flags()` to configure `numSbtRecords` independently of the offsets.
 		 */
 		template<IndexType Type> BuildInputTriangles & set_sbt_index_offsets(dev::Span<const Type> offsets)
 		{
@@ -248,28 +246,27 @@ namespace GLUON_NAMESPACE
 	public:
 
 		/**
-		 *	@brief		Set per-SBT geometry flags and synchronize `numSbtRecords`.
-		 *	@param[in]	flags - One geometry flag for every SBT record.
+		 *	@brief		Copy the geometry flag masks and set `numSbtRecords` to the number of masks.
+		 *	@param[in]	flags - A non-empty span of masks, one per SBT record.
 		 */
-		BuildInputTriangles & set_geometry_flags(ns::Span<const OptixGeometryFlags> flags)
+		BuildInputTriangles & set_geometry_flags(ns::Span<const unsigned int> flags)
 		{
 			NS_ASSERT(!flags.empty());
-			geom_flags_.resize(flags.size());
-			std::transform(flags.begin(), flags.end(), geom_flags_.begin(), [](OptixGeometryFlags flag) { return static_cast<unsigned int>(flag); });
+			geom_flags_.assign(flags.begin(), flags.end());
 			native_handle_.numSbtRecords = static_cast<unsigned int>(flags.size());
 			return *this;
 		}
 
 
 		/**
-		 *	@brief		Set the SBT record count and replicate one geometry flag for every record.
-		 *	@param[in]	flag - Geometry behavior assigned to every record.
+		 *	@brief		Apply the same geometry flag mask to every SBT record.
+		 *	@param[in]	flags - A combination of OptiX geometry flags.
 		 *	@param[in]	num_sbt_records - Number of SBT records available to this build input.
 		 */
-		BuildInputTriangles & set_geometry_flags(OptixGeometryFlags flag, unsigned int num_sbt_records = 1)
+		BuildInputTriangles & set_geometry_flags(unsigned int flags, unsigned int num_sbt_records = 1)
 		{
 			NS_ASSERT(num_sbt_records > 0);
-			geom_flags_.assign(num_sbt_records, static_cast<unsigned int>(flag));
+			geom_flags_.assign(num_sbt_records, flags);
 			native_handle_.numSbtRecords = num_sbt_records;
 			return *this;
 		}
@@ -640,8 +637,7 @@ namespace GLUON_NAMESPACE
 		/**
 		 *	@brief		Set typed SBT index offsets and infer element size and stride.
 		 *	@param[in]	offsets - A span of raw integer types representing the SBT index offsets.
-		 *	@note		This function deliberately does not change `numSbtRecords`; geometry flags
-		 *				and the SBT record count are configured together by `setGeometryFlags()`.
+		 *	@note		Use `set_geometry_flags()` to configure `numSbtRecords` independently of the offsets.
 		 */
 		template<IndexType Type> BuildInputSpheres & set_sbt_index_offsets(dev::Span<const Type> offsets)
 		{
@@ -654,28 +650,27 @@ namespace GLUON_NAMESPACE
 	public:
 
 		/**
-		 *	@brief		Set per-SBT geometry flags and the corresponding record count.
-		 *	@param[in]	flags - Non-empty list containing exactly one flag per SBT record.
+		 *	@brief		Copy the geometry flag masks and set `numSbtRecords` to the number of masks.
+		 *	@param[in]	flags - A non-empty span of masks, one per SBT record.
 		 */
-		BuildInputSpheres & set_geometry_flags(ns::Span<const OptixGeometryFlags> flags)
+		BuildInputSpheres & set_geometry_flags(ns::Span<const unsigned int> flags)
 		{
 			NS_ASSERT(!flags.empty());
-			geom_flags_.resize(flags.size());
-			std::transform(flags.begin(), flags.end(), geom_flags_.begin(), [](OptixGeometryFlags flag) { return static_cast<unsigned int>(flag); });
+			geom_flags_.assign(flags.begin(), flags.end());
 			native_handle_.numSbtRecords = static_cast<unsigned int>(flags.size());
 			return *this;
 		}
 
 
 		/**
-		 *	@brief		Set the SBT record count and replicate one geometry flag for every record.
+		 *	@brief		Apply the same geometry flag mask to every SBT record.
+		 *	@param[in]	flags - A combination of OptiX geometry flags.
 		 *	@param[in]	num_sbt_records - Number of SBT records available to this build input.
-		 *	@param[in]	flag - Geometry behavior assigned to every record.
 		 */
-		BuildInputSpheres & set_geometry_flags(OptixGeometryFlags flag, unsigned int num_sbt_records = 1)
+		BuildInputSpheres & set_geometry_flags(unsigned int flags, unsigned int num_sbt_records = 1)
 		{
 			NS_ASSERT(num_sbt_records > 0);
-			geom_flags_.assign(num_sbt_records, static_cast<unsigned int>(flag));
+			geom_flags_.assign(num_sbt_records, flags);
 			native_handle_.numSbtRecords = num_sbt_records;
 			return *this;
 		}
@@ -801,8 +796,7 @@ public:
 		/**
 		 *	@brief		Set typed SBT index offsets and infer element size and stride.
 		 *	@param[in]	offsets - A span of raw integer types representing the SBT index offsets.
-		 *	@note		This function deliberately does not change `numSbtRecords`; geometry flags
-		 *				and the SBT record count are configured together by `setGeometryFlags()`.
+		 *	@note		Use `set_geometry_flags()` to configure `numSbtRecords` independently of the offsets.
 		 */
 		template<IndexType Type> BuildInputAabbs & set_sbt_index_offsets(dev::Span<const Type> offsets)
 		{
@@ -815,28 +809,27 @@ public:
 	public:
 
 		/**
-		 *	@brief		Set per-SBT geometry flags and the corresponding record count.
-		 *	@param[in]	flags - Non-empty list containing exactly one flag per SBT record.
+		 *	@brief		Copy the geometry flag masks and set `numSbtRecords` to the number of masks.
+		 *	@param[in]	flags - A non-empty span of masks, one per SBT record.
 		 */
-		BuildInputAabbs & set_geometry_flags(ns::Span<const OptixGeometryFlags> flags)
+		BuildInputAabbs & set_geometry_flags(ns::Span<const unsigned int> flags)
 		{
 			NS_ASSERT(!flags.empty());
-			geom_flags_.resize(flags.size());
-			std::transform(flags.begin(), flags.end(), geom_flags_.begin(), [](OptixGeometryFlags flag) { return static_cast<unsigned int>(flag); });
+			geom_flags_.assign(flags.begin(), flags.end());
 			native_handle_.numSbtRecords = static_cast<unsigned int>(flags.size());
 			return *this;
 		}
 
 
 		/**
-		 *	@brief		Set the SBT record count and replicate one geometry flag for every record.
+		 *	@brief		Apply the same geometry flag mask to every SBT record.
+		 *	@param[in]	flags - A combination of OptiX geometry flags.
 		 *	@param[in]	num_sbt_records - Number of SBT records available to this build input.
-		 *	@param[in]	flag - Geometry behavior assigned to every record.
 		 */
-		BuildInputAabbs & set_geometry_flags(OptixGeometryFlags flag, unsigned int num_sbt_records = 1)
+		BuildInputAabbs & set_geometry_flags(unsigned int flags, unsigned int num_sbt_records = 1)
 		{
 			NS_ASSERT(num_sbt_records > 0);
-			geom_flags_.assign(num_sbt_records, static_cast<unsigned int>(flag));
+			geom_flags_.assign(num_sbt_records, flags);
 			native_handle_.numSbtRecords = num_sbt_records;
 			return *this;
 		}

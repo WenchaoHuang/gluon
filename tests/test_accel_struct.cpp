@@ -83,10 +83,11 @@ void test_accel_struct()
 	stream.copy(vertices.span(), points).memset(offsets.span(), 0);
 
 	//	Only slot zero is used, but both inputs contribute all their declared records.
+	constexpr unsigned int geometry_flags[] = { OPTIX_GEOMETRY_FLAG_NONE, OPTIX_GEOMETRY_FLAG_DISABLE_ANYHIT };
 	gluon::BuildInputTriangles first, second;
-	first.set_vertex_buffer(vertices.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
+	first.set_vertex_buffer(vertices.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(geometry_flags);
 	second = first;
-	second.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 3);
+	second.set_geometry_flags(OPTIX_GEOMETRY_FLAG_DISABLE_ANYHIT | OPTIX_GEOMETRY_FLAG_DISABLE_TRIANGLE_FACE_CULLING, 3);
 
 	gluon::AccelStructTriangle static_triangle(device_ctx);
 	static_triangle.build(stream, allocator, scratch, { first }, { .build_flags = OPTIX_BUILD_FLAG_PREFER_FAST_TRACE });
@@ -286,7 +287,7 @@ void test_accel_struct()
 	ns::Array<OptixAabb> aabbs(allocator, 1);
 	stream.copy(aabbs.span(), bounds);
 	gluon::BuildInputAabbs custom;
-	custom.set_aabb_buffer(aabbs.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
+	custom.set_aabb_buffer(aabbs.cspan()).set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(geometry_flags);
 	accel_struct_aabb->build(stream, allocator, scratch, { custom });
 	assert(!accel_struct_aabb->allow_update());
 	assert(accel_struct_aabb->gas_header<unsigned int>() == nullptr);
@@ -295,7 +296,7 @@ void test_accel_struct()
 	assert(accel_struct_aabb->update_scratch_size() == 0);
 
 	//	A skipped refit must leave the cached descriptors bound to the original geometry flags.
-	custom.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 1);
+	custom.set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE);
 	const size_t used = scratch.used();
 	submitted = accel_struct_aabb->refit(stream, scratch, { custom });
 	assert(!submitted);
@@ -343,7 +344,7 @@ void test_accel_struct()
 	assert(accel_struct_sphere != nullptr);
 	gluon::BuildInputSpheres spheres;
 	spheres.set_vertex_buffer(vertices.cspan()).set_radius_buffer(radii.cspan());
-	spheres.set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(OPTIX_GEOMETRY_FLAG_NONE, 2);
+	spheres.set_sbt_index_offsets(offsets.cspan()).set_geometry_flags(geometry_flags);
 
 	gluon::AccelStructSphere static_sphere(device_ctx);
 	static_sphere.build(stream, allocator, scratch, { spheres });

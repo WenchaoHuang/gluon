@@ -269,26 +269,24 @@ BuildInput objects own the host-side arrays required by OptiX, including the arr
 
 ### Geometry flags and SBT offsets
 
-Geometry flags and the SBT record count are configured together:
+For triangles, spheres, and AABBs, `set_geometry_flags(unsigned int flags, unsigned int num_sbt_records = 1)` applies one mask to every SBT record. Use `|` to combine flags. For example, a triangle input can disable both any-hit programs and face culling.
 
 ```cpp
-build_input.set_geometry_flags(
-    OPTIX_GEOMETRY_FLAG_DISABLE_ANYHIT,
-    material_count);
+constexpr unsigned int mask = OPTIX_GEOMETRY_FLAG_DISABLE_ANYHIT | OPTIX_GEOMETRY_FLAG_DISABLE_TRIANGLE_FACE_CULLING;
+build_input.set_geometry_flags(mask, material_count);
 ```
 
-Alternatively, pass one flag for each SBT record:
+The `ns::Span<const unsigned int>` overload copies one mask per record and sets the record count from the span length. A C array and a braced list both work.
 
 ```cpp
-const OptixGeometryFlags flags[] = {
-    OPTIX_GEOMETRY_FLAG_NONE,
-    OPTIX_GEOMETRY_FLAG_DISABLE_ANYHIT,
-};
-
+const unsigned int flags[] = { OPTIX_GEOMETRY_FLAG_NONE, mask };
 build_input.set_geometry_flags(flags);
+
+// Equivalent two-record binding.
+build_input.set_geometry_flags({ OPTIX_GEOMETRY_FLAG_NONE, mask });
 ```
 
-SBT index-offset buffers are configured independently and do not change the record count:
+Curve inputs use a single mask for their one SBT record. Setting the SBT index-offset buffer leaves the record count unchanged.
 
 ```cpp
 build_input.set_sbt_index_offsets(material_index_buffer.span());
