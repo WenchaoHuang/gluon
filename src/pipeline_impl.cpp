@@ -91,8 +91,8 @@ ModuleImpl::~ModuleImpl()
 *******************************    ProgramImpl    ********************************
 *********************************************************************************/
 
-ProgramImpl::ProgramImpl(std::shared_ptr<DeviceContext> context, OptixProgramGroup program_group, ProgramType type)
-	: device_ctx_(context), program_group_(program_group), prog_type_(type)
+ProgramImpl::ProgramImpl(OptixProgramGroup program_group, ProgramType type, const ProgramEntry & first, const ProgramEntry & second, const ProgramEntry & third)
+	: program_group_(program_group), modules_{ first.module, second.module, third.module }, prog_type_(type)
 {
 	OptixResult err = optixSbtRecordPackHeader(program_group_, header_.storage);
 
@@ -142,7 +142,7 @@ std::shared_ptr<Program> Program::raygen(const ProgramEntry & entry)
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, program_group, Raygen);
+	return std::make_shared<ProgramImpl>(program_group, Raygen, entry);
 }
 
 
@@ -183,7 +183,7 @@ std::shared_ptr<Program> Program::miss(const ProgramEntry & ms)
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, program_group, Miss);
+	return std::make_shared<ProgramImpl>(program_group, Miss, ms);
 }
 
 
@@ -224,7 +224,7 @@ std::shared_ptr<Program> Program::exception(const ProgramEntry & ex)
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, program_group, Exception);
+	return std::make_shared<ProgramImpl>(program_group, Exception, ex);
 }
 
 
@@ -295,7 +295,7 @@ std::shared_ptr<Program> Program::callables(const ProgramEntry & dc, const Progr
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, program_group, CallableGroup);
+	return std::make_shared<ProgramImpl>(program_group, CallableGroup, dc, cc);
 }
 
 
@@ -378,7 +378,7 @@ std::shared_ptr<Program> Program::hitgroup(const ProgramEntry & is, const Progra
 		return nullptr;
 	}
 
-	return std::make_shared<ProgramImpl>(context, program_group, HitGroup);
+	return std::make_shared<ProgramImpl>(program_group, HitGroup, is, ah, ch);
 }
 
 

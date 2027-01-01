@@ -21,7 +21,6 @@
  */
 
 #include "accel_struct.h"
-#include "pipeline_impl.h"
 #include "denoiser_impl.h"
 #include "device_context.h"
 
@@ -108,51 +107,6 @@ DeviceContext::DeviceContext(ns::Device * device, int log_level, [[maybe_unused]
 	NS_ERROR_LOG("Failed to create Optix context on device(%d): %s.", device->id(), optixGetErrorString(err));
 
 	throw err;
-}
-
-
-std::shared_ptr<Module> DeviceContext::create_module(const unsigned char * ptx_str, size_t ptx_size,
-													 const OptixPipelineCompileOptions & pipeline_compile_options,
-													 const OptixModuleCompileOptions & module_compile_options)
-{
-	OptixModule module = nullptr;
-
-#if OPTIX_VERSION >= 70700
-	OptixResult err = optixModuleCreate(context_, &module_compile_options, &pipeline_compile_options, (const char*)ptx_str, ptx_size, nullptr, nullptr, &module);
-#else
-	OptixResult result = optixModuleCreateFromPTX(context_, &module_compile_options, &pipeline_compile_options, (const char*)ptx_str, ptx_size, nullptr, nullptr, &module);
-#endif
-
-	if (err == OPTIX_SUCCESS)
-	{
-		return std::make_shared<ModuleImpl>(this->shared_from_this(), module);
-	}
-
-	NS_ERROR_LOG("%s.", optixGetErrorString(err));
-
-	throw err;
-}
-
-
-ProgramEntry DeviceContext::get_builtin_IS_entry(OptixBuiltinISOptions builtin_options, const OptixPipelineCompileOptions & pipeline_compile_options)
-{
-	OptixModule builtin_module = nullptr;
-
-	OptixModuleCompileOptions module_compile_options = {};
-
-	OptixResult err = optixBuiltinISModuleGet(context_, &module_compile_options, &pipeline_compile_options, &builtin_options, &builtin_module);
-
-	if (err != OPTIX_SUCCESS)
-	{
-		NS_ERROR_LOG("%s.", optixGetErrorString(err));
-
-		return ProgramEntry(nullptr, "");
-	}
-
-	// Wrap the builtin module in a ModuleImpl for lifetime management
-	auto module = std::make_shared<ModuleImpl>(this->shared_from_this(), builtin_module);
-
-	return ProgramEntry(module, "__builtin_intersection__");
 }
 
 

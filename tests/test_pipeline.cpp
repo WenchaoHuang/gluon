@@ -27,10 +27,11 @@
 #include <nucleus/runtime.h>
 #include <nucleus/scratch_arena.h>
 
-#include <gluon/pipeline.h>
 #include <gluon/accel_struct.h>
 #include <gluon/device_context.h>
+#include <gluon/pipeline_compiler.h>
 
+#include <string>
 #include <utility>
 
 #include "launch_params.h"
@@ -49,20 +50,36 @@ void test_pipeline()
 
 	assert(context->device() == device);
 
-	OptixPipelineCompileOptions pipeline_compile_options = {};
-	pipeline_compile_options.pipelineLaunchParamsVariableName = "launch_params";
-	pipeline_compile_options.usesPrimitiveTypeFlags = OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE;
+	//	Use the compilers after the original name and all source compilers have been destroyed.
+	gluon::PipelineCompiler<LaunchParams> compiler(context);
+	gluon::PipelineCompiler<> untyped(context);
+	{
+		std::string params_name = "launch_params";
+		OptixPipelineCompileOptions compile_options = {};
+		compile_options.pipelineLaunchParamsVariableName = params_name.c_str();
+		compile_options.usesPrimitiveTypeFlags = OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE;
 
-	auto dev_prop = context->properties();
-	auto module = context->create_module(rt_program_optixir, pipeline_compile_options);
+		const gluon::PipelineCompiler<LaunchParams> typed_source(context, compile_options);
+		auto copy = typed_source;
+		compiler = std::move(copy);
+
+#if OPTIX_VERSION >= 90100
+		compile_options.pipelineLaunchParamsSizeInBytes = sizeof(LaunchParams);
+#endif
+		gluon::PipelineCompiler<> untyped_source(context, compile_options);
+		auto moved = std::move(untyped_source);
+		untyped = moved;
+		params_name[0] = 'x';
+	}
+
+	auto module = compiler.create_module(rt_program_optixir);
+	auto intersection_module = untyped.create_module(rt_program_optixir, sizeof(rt_program_optixir));
 
 	auto entry0 = module->entry("");							//	error: empty function name
 	auto entry1 = module->entry("xxxxx");						//	error: invalid function name
 	auto entry_rg = module->entry("__raygen__");
-	auto entry_ex = module->entry("__exception__");
 	auto entry_dc = module->entry("__direct_callable__");
 	auto entry_cc = module->entry("__continuation_callable__");
-	auto entry_is = module->entry("__intersection__");
 	auto entry_ch = module->entry("__closesthit__");
 	auto entry_ah = module->entry("__anyhit__");
 	auto entry_ms = module->entry("__miss__");
@@ -75,17 +92,15 @@ void test_pipeline()
 
 	auto program_ms = gluon::Program::miss(entry_ms);
 	auto program_rg = gluon::Program::raygen(entry_rg);
-	auto program_ex = gluon::Program::exception(entry_ex);
-	auto program_hg = gluon::Program::hitgroup(entry_is, entry_ah, entry_ch);
+	auto program_ex = gluon::Program::exception(module->entry("__exception__"));
+	auto program_hg = gluon::Program::hitgroup(intersection_module->entry("__intersection__"), entry_ah, entry_ch);
 	auto program_cg = gluon::Program::callables(entry_dc, entry_cc);
 	auto program_ch = gluon::Program::hitgroup({}, {}, entry_ch);
 
-	OptixBuiltinISOptions builtin_IS_options = {};
-	builtin_IS_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
-	auto builtin_is = context->get_builtin_IS_entry(builtin_IS_options, pipeline_compile_options);
-	auto program_bi = gluon::Program::hitgroup(builtin_is, {}, entry_ch);
+	OptixBuiltinISOptions builtin_is_options = {};
+	builtin_is_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
+	auto program_bi = gluon::Program::hitgroup(compiler.builtin_intersection(builtin_is_options), {}, entry_ch);
 
-	assert(builtin_is.module);
 	assert(program_rg != nullptr);
 	assert(program_ms != nullptr);
 	assert(program_ex != nullptr);
@@ -93,6 +108,13 @@ void test_pipeline()
 	assert(program_cg != nullptr);
 	assert(program_ch != nullptr);
 	assert(program_bi != nullptr);
+
+	//	The hitgroup keeps its separate intersection module alive until the group is destroyed.
+	std::weak_ptr<gluon::Module> intersection_ref = intersection_module;
+	intersection_module.reset();
+	assert(!intersection_ref.expired());
+	program_hg.reset();
+	assert(intersection_ref.expired());
 
 	using Record = gluon::SbtRecord<>;
 	using DataRecord = gluon::SbtRecord<int>;
@@ -138,8 +160,8 @@ void test_pipeline()
 	assert(sbt.callablesRecordStrideInBytes == sizeof(Record));
 	assert(sbt.callablesRecordCount == 1);
 
-	gluon::Pipeline pipeline(context, { program_rg, program_ms }, pipeline_compile_options);
-	gluon::Pipeline replacement(context, { program_rg, program_ch, program_ms, program_bi, program_ex, program_cg }, pipeline_compile_options);
+	auto pipeline = untyped.link({ program_rg, program_ms });
+	auto replacement = compiler.link({ program_rg, program_ch, program_ms, program_bi, program_ex, program_cg });
 
 	auto & assigned = (pipeline = std::move(replacement));
 	assert(&assigned == &pipeline);
@@ -198,9 +220,7 @@ void test_pipeline()
 	stream.copy(gas.gas_header<GasHeader>(), &header, 1);
 
 	auto trace = gluon::Program::raygen(module->entry("__raygen__gas_header"));
-	OptixPipelineLinkOptions link_options = {};
-	link_options.maxTraceDepth = 1;
-	gluon::Pipeline header_pipeline(context, { trace, program_ms, program_bi }, pipeline_compile_options, link_options);
+	auto header_pipeline = compiler.link({ trace, program_ms, program_bi }, { .maxTraceDepth = 1 });
 	using TraceRecord = gluon::SbtRecord<OptixTraversableHandle>;
 	const TraceRecord record = { trace->header(), gas.handle() };
 	ns::Array<TraceRecord> dev_trace(allocator, 1);

@@ -19,7 +19,7 @@ Gluon builds on [Nucleus](https://github.com/WenchaoHuang/Nucleus) for CUDA devi
 ## Features
 
 - RAII-managed OptiX device contexts, modules, program groups, pipelines, and acceleration structures
-- Program factories for ray generation, miss, exception, hitgroup, and callable programs
+- Reusable pipeline compiler with per-module and per-link options
 - Geometry acceleration structures for triangles, custom AABBs, curves, and spheres
 - Instance acceleration structures and OptiX instance helpers
 - Typed BuildInput wrappers that infer buffer format, element count, stride, and index size
@@ -105,32 +105,38 @@ set_property(TARGET gluon PROPERTY CUDA_ARCHITECTURES 86)
 
 ### Device context and pipeline
 
-The following fragment matches the current module and program-group API. `ray_tracing_optixir` represents an embedded OptiX-IR byte array, such as one generated with `bin2c`.
+Use one `PipelineCompiler` for modules, built-in intersections and pipelines that share compile options. Here `LaunchParams` is the structure shared with the ray programs and `ray_tracing_optixir` is an embedded OptiX-IR byte array generated with `bin2c`.
 
 ```cpp
 #include <nucleus/device.h>
 #include <nucleus/stream.h>
 #include <nucleus/runtime.h>
 #include <gluon/device_context.h>
-#include <gluon/pipeline.h>
+#include <gluon/pipeline_compiler.h>
 
 auto device = ns::Runtime::device(0);
 auto context = gluon::DeviceContext::create(device);
 auto allocator = device->default_allocator();
 auto& stream = device->default_stream();
 
-OptixPipelineCompileOptions pipeline_compile_options{};
-pipeline_compile_options.pipelineLaunchParamsVariableName = "launchParams";
-pipeline_compile_options.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS;
+gluon::PipelineCompiler<LaunchParams> compiler(context, {
+	.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS,
+	.pipelineLaunchParamsVariableName = "launch_params"
+});
 
-auto module = context->create_module(ray_tracing_optixir, pipeline_compile_options);
-
+auto module = compiler.create_module(ray_tracing_optixir);
 auto raygen = gluon::Program::raygen(module->entry("__raygen__main"));
 auto miss = gluon::Program::miss(module->entry("__miss__main"));
 auto hit = gluon::Program::hitgroup({}, {}, module->entry("__closesthit__main"));
 
-gluon::Pipeline pipeline(context, {raygen, hit, miss}, pipeline_compile_options);
+auto pipeline = compiler.link({ raygen, miss, hit }, { .maxTraceDepth = 1 });
 ```
+
+The compiler copies the options and launch parameter name. Set `pipelineLaunchParamsVariableName` to `nullptr` or `""` to disable launch parameters. On OptiX 9.1 and newer, `PipelineCompiler<LaunchParams>` sets `pipelineLaunchParamsSizeInBytes` to `sizeof(LaunchParams)`. Use `PipelineCompiler<>` to keep the supplied size.
+
+`compiler.create_module(code)` infers the byte count of an embedded array. For PTX or OptiX IR loaded at runtime, use `compiler.create_module(data, byte_count)`. Both forms accept `OptixModuleCompileOptions` as the last argument. Each `link()` call can use its own `OptixPipelineLinkOptions`. You can reuse programs across links and keep the linked pipelines after the compiler goes out of scope.
+
+Create program groups with the static factories on `gluon::Program`. `Program::hitgroup(is, ah, ch)` takes the intersection, any-hit and closest-hit entries in that order. Pass `{}` for each unused stage. Each program group retains the modules for all its entries, so you can mix modules and pass temporary entries directly. For spheres and curves, use `compiler.builtin_intersection(type)` or pass a full `OptixBuiltinISOptions` for motion, build flags and endcaps. See the [Phong example](examples/phong_scene/main.cpp) for built-in and custom intersections.
 
 ### Shader binding table
 

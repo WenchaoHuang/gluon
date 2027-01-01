@@ -85,7 +85,8 @@ namespace GLUON_NAMESPACE
 
 	public:
 
-		ProgramImpl(std::shared_ptr<DeviceContext> context, OptixProgramGroup program_group, ProgramType type);
+		ProgramImpl(OptixProgramGroup program_group, ProgramType type, const ProgramEntry & first,
+					const ProgramEntry & second = {}, const ProgramEntry & third = {});
 
 		~ProgramImpl();
 
@@ -98,7 +99,8 @@ namespace GLUON_NAMESPACE
 	private:
 
 		const OptixProgramGroup						program_group_;
-		const std::shared_ptr<DeviceContext>		device_ctx_;
+		//!	OptiX requires every module to outlive the program group that uses it.
+		const std::shared_ptr<Module>				modules_[3];
 		const ProgramType							prog_type_;
 		SbtHeader									header_;
 	};

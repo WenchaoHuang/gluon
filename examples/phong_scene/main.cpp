@@ -34,11 +34,11 @@
 #include <nucleus/scratch_arena.h>
 
 #include <gluon/instance.h>
-#include <gluon/pipeline.h>
 #include <gluon/sbt_record.h>
 #include <gluon/accel_struct.h>
 #include <gluon/build_inputs.h>
 #include <gluon/device_context.h>
+#include <gluon/pipeline_compiler.h>
 
 #include "launch_params.h"
 #include "phong_scene.optixir.h"
@@ -354,7 +354,6 @@ int main()
 	//	Pipeline setup
 	//	========================================================================
 
-	OptixModuleCompileOptions module_compile_options = {};
 	OptixPipelineCompileOptions pipeline_compile_options = {};
 	pipeline_compile_options.pipelineLaunchParamsVariableName = "launch_params";
 	pipeline_compile_options.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_LEVEL_INSTANCING;
@@ -366,33 +365,29 @@ int main()
 		OPTIX_PRIMITIVE_TYPE_FLAGS_ROUND_QUADRATIC_BSPLINE |
 		OPTIX_PRIMITIVE_TYPE_FLAGS_CUSTOM;
 
-	auto module = device_ctx->create_module(phong_scene_optixir, pipeline_compile_options, module_compile_options);
+	gluon::PipelineCompiler<LaunchParams> compiler(device_ctx, pipeline_compile_options);
+	auto module = compiler.create_module(phong_scene_optixir);
 
 	//	Programs
-	auto prog_raygen = gluon::Program::raygen(module->entry("__raygen__"));
 	auto prog_miss = gluon::Program::miss(module->entry("__miss__"));
+	auto prog_raygen = gluon::Program::raygen(module->entry("__raygen__"));
 
 	//	Hitgroup for triangles (built-in intersection)
 	auto prog_hit_triangle = gluon::Program::hitgroup({}, {}, module->entry("__closesthit__triangle"));
 
 	//	Hitgroup for spheres (built-in intersection)
-	OptixBuiltinISOptions sphere_options = {};
-	sphere_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_SPHERE;
-	auto sphere_is = device_ctx->get_builtin_IS_entry(sphere_options, pipeline_compile_options);
+	auto sphere_is = compiler.builtin_intersection(OPTIX_PRIMITIVE_TYPE_SPHERE);
 	auto prog_hit_sphere = gluon::Program::hitgroup(sphere_is, {}, module->entry("__closesthit__sphere"));
 
 	//	Hitgroup for curves (built-in intersection)
-	OptixBuiltinISOptions curve_is_options = {};
-	curve_is_options.builtinISModuleType = OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE;
-	auto curve_is = device_ctx->get_builtin_IS_entry(curve_is_options, pipeline_compile_options);
+	auto curve_is = compiler.builtin_intersection(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
 	auto prog_hit_curve = gluon::Program::hitgroup(curve_is, {}, module->entry("__closesthit__curve"));
 
 	//	Hitgroup for AABB custom primitives (custom intersection)
 	auto prog_hit_aabb = gluon::Program::hitgroup(module->entry("__intersection__aabb"), {}, module->entry("__closesthit__aabb"));
 
-	gluon::Pipeline pipeline(device_ctx,
-							 { prog_raygen, prog_miss, prog_hit_triangle, prog_hit_sphere, prog_hit_curve, prog_hit_aabb },
-							 pipeline_compile_options);
+	auto pipeline = compiler.link({ prog_raygen, prog_miss, prog_hit_triangle, prog_hit_sphere, prog_hit_curve, prog_hit_aabb },
+								  { .maxTraceDepth = 1 });
 
 	//	========================================================================
 	//	Build Geometry Acceleration Structures (GAS)

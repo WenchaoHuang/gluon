@@ -30,9 +30,9 @@
 #include <nucleus/scoped_timer.h>
 #include <nucleus/scratch_arena.h>
 
-#include <gluon/pipeline.h>
 #include <gluon/accel_struct.h>
 #include <gluon/device_context.h>
+#include <gluon/pipeline_compiler.h>
 #include "collision_pipeline.optixir.h"
 #include "launch_params.h"
 
@@ -69,17 +69,17 @@ int main()
 	auto & stream = device->default_stream();
 
 	//	pipeline
-	OptixModuleCompileOptions module_compile_options = {};
-	OptixPipelineCompileOptions pipeline_compile_options = {};
-	pipeline_compile_options.pipelineLaunchParamsVariableName = "launch_params";
-	pipeline_compile_options.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS;
-	auto module = device_ctx->create_module(collision_pipeline_optixir, pipeline_compile_options, module_compile_options);
+	gluon::PipelineCompiler<LaunchParams> compiler(device_ctx, {
+		.traversableGraphFlags = OPTIX_TRAVERSABLE_GRAPH_FLAG_ALLOW_SINGLE_GAS,
+		.pipelineLaunchParamsVariableName = "launch_params"
+	});
+	auto module = compiler.create_module(collision_pipeline_optixir);
 
 	auto miss_prog = gluon::Program::miss(module->entry("__miss__"));
 	auto raygen_prog = gluon::Program::raygen(module->entry("__raygen__"));
 	auto intersection_prog = gluon::Program::hitgroup(module->entry("__intersection__"), {}, {});
 
-	gluon::Pipeline pipeline(device_ctx, { raygen_prog, intersection_prog, miss_prog }, pipeline_compile_options);
+	auto pipeline = compiler.link({ raygen_prog, intersection_prog, miss_prog }, { .maxTraceDepth = 1 });
 
 	//	device data
 	ns::Array<int>						dev_count(allocator, 1);

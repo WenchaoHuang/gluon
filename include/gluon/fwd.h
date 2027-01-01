@@ -39,6 +39,7 @@ namespace GLUON_NAMESPACE
 	class DeviceContext;
 	struct ProgramEntry;
 	struct ShaderBindingTable;
+	template<typename Params = void> class PipelineCompiler;
 
 	class AccelStruct;
 	class InstAccelStruct;

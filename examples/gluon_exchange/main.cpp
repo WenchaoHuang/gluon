@@ -22,11 +22,11 @@
 
 #include <chrono>
 #include <cstdio>
+#include <thread>
+#include <vector>
 #include <cstdlib>
 #include <fstream>
 #include <string_view>
-#include <thread>
-#include <vector>
 
 #include <nucleus/array.h>
 #include <nucleus/stream.h>
@@ -39,11 +39,11 @@
 #include <nucleus/scratch_arena.h>
 
 #include <gluon/instance.h>
-#include <gluon/pipeline.h>
 #include <gluon/sbt_record.h>
 #include <gluon/accel_struct.h>
 #include <gluon/build_inputs.h>
 #include <gluon/device_context.h>
+#include <gluon/pipeline_compiler.h>
 
 #include "launch_params.h"
 #include "exchange.optixir.h"
@@ -110,20 +110,15 @@ int main(int argc, char ** argv)
 	options.numAttributeValues = 2;
 	options.usesPrimitiveTypeFlags = OPTIX_PRIMITIVE_TYPE_FLAGS_SPHERE | OPTIX_PRIMITIVE_TYPE_FLAGS_ROUND_QUADRATIC_BSPLINE;
 
-	auto module = context->create_module(exchange_optixir, options);
+	gluon::PipelineCompiler<LaunchParams> compiler(context, options);
+	auto module = compiler.create_module(exchange_optixir);
 	auto raygen = gluon::Program::raygen(module->entry("__raygen__camera"));
 	auto miss = gluon::Program::miss(module->entry("__miss__space"));
-	auto intersection = [&](OptixPrimitiveType type)
-	{
-		OptixBuiltinISOptions builtin = {};
-		builtin.builtinISModuleType = type;
-		return context->get_builtin_IS_entry(builtin, options);
-	};
-	auto sphere_is = intersection(OPTIX_PRIMITIVE_TYPE_SPHERE);
-	auto curve_is = intersection(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
+	auto sphere_is = compiler.builtin_intersection(OPTIX_PRIMITIVE_TYPE_SPHERE);
+	auto curve_is = compiler.builtin_intersection(OPTIX_PRIMITIVE_TYPE_ROUND_QUADRATIC_BSPLINE);
 	auto quark = gluon::Program::hitgroup(sphere_is, {}, module->entry("__closesthit__quark"));
 	auto coil = gluon::Program::hitgroup(curve_is, {}, module->entry("__closesthit__coil"));
-	gluon::Pipeline pipeline(context, { raygen, miss, quark, coil }, options);
+	auto pipeline = compiler.link({ raygen, miss, quark, coil }, { .maxTraceDepth = 1 });
 
 	// The two quarks share a radius and a single hit record.
 	const float3 centers[] = { { -separation, 0, 0 }, { separation, 0, 0 } };
