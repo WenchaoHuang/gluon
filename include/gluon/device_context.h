@@ -108,17 +108,6 @@ namespace GLUON_NAMESPACE
 		//!	@brief		Return pointer to the properties.
 		const DeviceProp & properties() const { return dev_prop_; }
 
-		//!	@brief		Create accel structs.
-		GLUON_API std::unique_ptr<InstAccelStruct> create_inst_accel_struct();
-		GLUON_API std::unique_ptr<AccelStructAabb> create_accel_struct_aabb();
-		GLUON_API std::unique_ptr<AccelStructTriangle> create_accel_struct_triangle();
-	#if OPTIX_VERSION >= 70100
-		GLUON_API std::unique_ptr<AccelStructCurve> create_accel_struct_curve();
-	#endif
-	#if OPTIX_VERSION >= 70500
-		GLUON_API std::unique_ptr<AccelStructSphere> create_accel_struct_sphere();
-	#endif
-
 		//! @brief		Create a denoiser.
 		GLUON_API std::unique_ptr<Denoiser> create_denoiser();
 

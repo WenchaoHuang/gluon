@@ -20,7 +20,6 @@
  *	SOFTWARE.
  */
 
-#include "accel_struct.h"
 #include "denoiser_impl.h"
 #include "device_context.h"
 
@@ -107,36 +106,6 @@ DeviceContext::DeviceContext(ns::Device * device, int log_level, [[maybe_unused]
 	NS_ERROR_LOG("Failed to create Optix context on device(%d): %s.", device->id(), optixGetErrorString(err));
 
 	throw err;
-}
-
-
-std::unique_ptr<InstAccelStruct> DeviceContext::create_inst_accel_struct()
-{
-	return std::make_unique<InstAccelStruct>(this->shared_from_this());
-}
-
-
-std::unique_ptr<AccelStructAabb> DeviceContext::create_accel_struct_aabb()
-{
-	return std::make_unique<AccelStructAabb>(this->shared_from_this());
-}
-
-
-std::unique_ptr<AccelStructCurve> DeviceContext::create_accel_struct_curve()
-{
-	return std::make_unique<AccelStructCurve>(this->shared_from_this());
-}
-
-
-std::unique_ptr<AccelStructSphere> DeviceContext::create_accel_struct_sphere()
-{
-	return std::make_unique<AccelStructSphere>(this->shared_from_this());
-}
-
-
-std::unique_ptr<AccelStructTriangle> DeviceContext::create_accel_struct_triangle()
-{
-	return std::make_unique<AccelStructTriangle>(this->shared_from_this());
 }
 
 
