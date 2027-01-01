@@ -300,6 +300,26 @@ OptixBuildInputTriangleArray native = build_input.native();
 
 The returned host pointers remain valid only while the source BuildInput is alive and has not been modified. The concrete GAS classes avoid this lifetime hazard by storing copies of their BuildInput wrappers.
 
+### Denoising
+
+Use `gluon::DenoiseParams` to pass image views to `launch()`. For a single image, supply four `ns::Array2D<gluon::Color4f>` buffers with matching dimensions. The default `blend_factor` is zero, which gives the fully denoised image.
+
+```cpp
+#include <nucleus/array_2d.h>
+#include <gluon/denoiser.h>
+
+auto denoiser = context->create_denoiser();
+denoiser->preallocate(allocator, gluon::Denoiser::Normal, input.width(), input.height());
+denoiser->launch(stream, {
+	.output = output.span(),
+	.input = input.cspan(),
+	.albedo = albedo.cspan(),
+	.normal = normal.cspan()
+});
+```
+
+Keep the buffers alive until the stream finishes. For temporal models, supply `flow` on every frame. Start with zero motion vectors and an empty `prev_output`. Call `next_frame()` once per new frame and pass the previous denoised image as `prev_output`. For 2x upscaling, both output buffers have twice the input width and height.
+
 ## Examples
 
 ### Gluon Exchange

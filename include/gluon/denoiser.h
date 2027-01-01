@@ -28,6 +28,20 @@
 
 namespace GLUON_NAMESPACE
 {
+	//!	Non-owning image views and settings for one denoising pass.
+	struct DenoiseParams
+	{
+		dev::Span2D<Color4f>			output;					// Denoised image, twice the input dimensions for 2x upscaling.
+		dev::Span2D<const Color4f>		input;					// Current noisy image.
+		dev::Span2D<const Color4f>		albedo;					// Current albedo buffer.
+		dev::Span2D<const Color4f>		normal;					// Current normal buffer.
+
+		dev::Span2D<const Color4f>		prev_output;			// Previous denoised image. Leave empty on the first frame.
+		dev::Span2D<const ns::float2>	flow;					// Motion vectors for temporal models. Set to zero on the first frame.
+		dev::Span2D<const float>		flow_trustworthiness;	// Optional motion vector confidence in [0, 1].
+		float							blend_factor = 0.0f;	// Weight of the noisy input in [0, 1].
+	};
+
 	/*****************************************************************************
 	*******************************    Denoiser    *******************************
 	*****************************************************************************/
@@ -90,20 +104,13 @@ namespace GLUON_NAMESPACE
 
 
 		/**
-		 *	@brief		Execute temporal denoising pass.
+		 *	@brief		Execute a denoising pass.
 		 *	@param[in]	stream - CUDA stream for asynchronous execution.
-		 *	@param[out]	output - Denoised output image (RGBA32F).
-		 *	@param[in]	input - Current noisy input image.
-		 *	@param[in]	albedo - Current albedo buffer.
-		 *	@param[in]	normal - Current normal buffer.
-		 *	@param[in]	prev_output - [optional] Previous frame's denoised result. 
-		 *	@param[in]	flow - [optional] 2D motion vectors (XY32F). Set all vectors to zero in the first frame.
-		 *	@param[in]	flow_trustworthiness - [optional] Motion vector confidence map (F32), Range 0..1 (low->high trustworthiness). Ignored if data pointer in the image is zero.
-		 *	@param[in]	blend_factor - Field specifies an interpolation weight [0.0-1.0] between the noisy input image.
+		 *	@param[in]	params - Image views and settings for the current pass.
+		 *	@note		Keep the image buffers alive until the stream completes the pass.
 		 *	@note		Each row pitch in bytes must fit in the 32-bit OptiX image stride.
 		 */
-		virtual void launch(ns::Stream & stream, dev::Span2D<Color4f> output, dev::Span2D<const Color4f> input, dev::Span2D<const Color4f> albedo, dev::Span2D<const Color4f> normal,
-							dev::Span2D<const Color4f> prev_output, dev::Span2D<const ns::float2> flow, dev::Span2D<const float> flow_trustworthiness, float blend_factor) = 0;
+		virtual void launch(ns::Stream & stream, const DenoiseParams & params) = 0;
 
 
 		/**

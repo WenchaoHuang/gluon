@@ -38,9 +38,13 @@ DenoiserImpl::DenoiserImpl(std::shared_ptr<DeviceContext> device_ctx) : device_c
 }
 
 
-void DenoiserImpl::launch(ns::Stream & stream, dev::Span2D<Color4f> output, dev::Span2D<const Color4f> input, dev::Span2D<const Color4f> albedo, dev::Span2D<const Color4f> normal,
-						  [[maybe_unused]] dev::Span2D<const Color4f> prev_output, [[maybe_unused]] dev::Span2D<const ns::float2> flow, [[maybe_unused]] dev::Span2D<const float> flow_trustworthiness, float blend_factor)
+void DenoiserImpl::launch(ns::Stream & stream, const DenoiseParams & params)
 {
+	const auto & input = params.input;
+	const auto & output = params.output;
+	const auto & albedo = params.albedo;
+	const auto & normal = params.normal;
+
 	NS_ASSERT((albedo.width() == input.width()) && (albedo.height() == input.height()));
 	NS_ASSERT((normal.width() == input.width()) && (normal.height() == input.height()));
 
@@ -85,11 +89,8 @@ void DenoiserImpl::launch(ns::Stream & stream, dev::Span2D<Color4f> output, dev:
 #endif
 
 	OptixDenoiserParams									denoiser_params = {};
-	denoiser_params.blendFactor							= blend_factor;
+	denoiser_params.blendFactor							= params.blend_factor;
 	denoiser_params.hdrIntensity						= (CUdeviceptr)intensity_cache_.data();
-#if OPTIX_VERSION >= 70500
-	denoiser_params.temporalModeUsePreviousLayers		= (model_kind_ & ModelKind::Temporal) && !prev_output.empty() && (prev_output.data() != input.data());
-#endif
 #if (OPTIX_VERSION >= 70500) && (OPTIX_VERSION <= 70700)
 	denoiser_params.denoiseAlpha						= OPTIX_DENOISER_ALPHA_MODE_COPY;
 #elif OPTIX_VERSION <= 70400
@@ -102,9 +103,10 @@ void DenoiserImpl::launch(ns::Stream & stream, dev::Span2D<Color4f> output, dev:
 #if OPTIX_VERSION >= 70400
 	if (model_kind_ & ModelKind::Temporal)
 	{
-		NS_ASSERT((flow.width() == input.width()) && (flow.height() == input.height()));
+		const auto & prev_output = params.prev_output.empty() ? input : params.prev_output;
+		const auto & flow = params.flow;
 
-		if (prev_output.empty())													prev_output = input;
+		NS_ASSERT((flow.width() == input.width()) && (flow.height() == input.height()));
 
 		denoiser_layer.previousOutput.format										= OPTIX_PIXEL_FORMAT_FLOAT4;
 		denoiser_layer.previousOutput.data											= (CUdeviceptr)prev_output.data();
@@ -120,6 +122,8 @@ void DenoiserImpl::launch(ns::Stream & stream, dev::Span2D<Color4f> output, dev:
 		denoiser_guide_layer.flow.rowStrideInBytes									= static_cast<uint32_t>(flow.pitch());
 		denoiser_guide_layer.flow.pixelStrideInBytes								= sizeof(ns::float2);
 	#if OPTIX_VERSION >= 70700
+		const auto & flow_trustworthiness = params.flow_trustworthiness;
+
 		denoiser_guide_layer.flowTrustworthiness.format								= OPTIX_PIXEL_FORMAT_FLOAT1;
 		denoiser_guide_layer.flowTrustworthiness.data								= (CUdeviceptr)flow_trustworthiness.data();
 		denoiser_guide_layer.flowTrustworthiness.width								= flow_trustworthiness.width();
@@ -128,6 +132,8 @@ void DenoiserImpl::launch(ns::Stream & stream, dev::Span2D<Color4f> output, dev:
 		denoiser_guide_layer.flowTrustworthiness.pixelStrideInBytes					= sizeof(float);
 	#endif
 	#if OPTIX_VERSION >= 70500
+		denoiser_params.temporalModeUsePreviousLayers								= prev_output.data() != input.data();
+
 		denoiser_guide_layer.previousOutputInternalGuideLayer.format				= OPTIX_PIXEL_FORMAT_INTERNAL_GUIDE_LAYER;
 		denoiser_guide_layer.previousOutputInternalGuideLayer.data					= (CUdeviceptr)internal_guide_layers_[0].data();
 		denoiser_guide_layer.previousOutputInternalGuideLayer.width					= input.width();
