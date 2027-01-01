@@ -140,6 +140,8 @@ Create program groups with the static factories on `gluon::Program`. `Program::h
 
 ### Shader binding table
 
+`program->record()` returns a host-side `SbtRecord<>` containing the program header. `program->record(data)` infers `SbtRecord<T>` from the supplied data and copies it into the record. Use `program->header()` to access the header separately. Keep host records alive until their upload completes.
+
 `gluon::ShaderBindingTable` takes a fixed-size device span of one `SbtRecord<T>` for ray generation and exception programs. Use `array.span<1>()` for the first record or `array.subspan<1>(index)` to select a record by index. For miss, hitgroup, and callable programs, the table infers the record count and stride from a fixed-size or dynamic span.
 
 ```cpp
@@ -147,7 +149,7 @@ Create program groups with the static factories on `gluon::Program`. `Program::h
 #include <gluon/shader_binding_table.h>
 
 using Record = gluon::SbtRecord<>;
-const Record records[] = {{raygen->header()}, {miss->header()}, {hit->header()}};
+const Record records[] = { raygen->record(), miss->record(), hit->record() };
 ns::Array<Record> table(allocator, 3);
 stream.copy(table.span(), records);
 

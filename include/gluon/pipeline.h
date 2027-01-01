@@ -86,6 +86,15 @@ namespace GLUON_NAMESPACE
 		//!	Get the SBT header for this program.
 		virtual const SbtHeader & header() const = 0;
 
+		//!	@brief		Create an SBT record containing only the program header.
+		SbtRecord<> record() const { return { this->header() }; }
+
+		//!	@brief		Create an SBT record with a copy of the supplied data.
+		template<typename SbtData> SbtRecord<SbtData> record(const SbtData & data) const
+		{
+			return { this->header(), data };
+		}
+
 		//!	@brief		Create a miss program group.
 		GLUON_API static std::shared_ptr<Program> miss(const ProgramEntry & ms);
 

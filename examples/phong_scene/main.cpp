@@ -24,7 +24,6 @@
 #include <vector>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 
 #include <nucleus/array.h>
 #include <nucleus/stream.h>
@@ -483,28 +482,25 @@ int main()
 	ns::Array<gluon::SbtRecord<>>				dev_miss_record(allocator, 1);
 	ns::Array<gluon::SbtRecord<HitGroupData>>	dev_hit_records(allocator, 4);
 
-	//	Upload raygen & miss SBT headers
-	stream.copy(&dev_miss_record.data()->header, &prog_miss->header(), 1);
-	stream.copy(&dev_raygen_record.data()->header, &prog_raygen->header(), 1);
-
-	//	Upload hitgroup SBT records
-	gluon::SbtRecord<HitGroupData> hit_records[4];
-	memcpy(&hit_records[0].header, &prog_hit_triangle->header(), sizeof(gluon::SbtHeader));
-	hit_records[0].data = hit_data_triangle;
-	memcpy(&hit_records[1].header, &prog_hit_sphere->header(), sizeof(gluon::SbtHeader));
-	hit_records[1].data = hit_data_sphere;
-	memcpy(&hit_records[2].header, &prog_hit_curve->header(), sizeof(gluon::SbtHeader));
-	hit_records[2].data = hit_data_curve;
-	memcpy(&hit_records[3].header, &prog_hit_aabb->header(), sizeof(gluon::SbtHeader));
-	hit_records[3].data = hit_data_aabb;
+	//	Upload SBT records
+	const auto miss_record = prog_miss->record();
+	const auto raygen_record = prog_raygen->record();
+	const gluon::SbtRecord<HitGroupData> hit_records[] = {
+		prog_hit_triangle->record(hit_data_triangle),
+		prog_hit_sphere->record(hit_data_sphere),
+		prog_hit_curve->record(hit_data_curve),
+		prog_hit_aabb->record(hit_data_aabb)
+	};
 
 	stream.copy(dev_hit_records.span(), hit_records);
+	stream.copy(dev_miss_record.data(), &miss_record, 1);
+	stream.copy(dev_raygen_record.data(), &raygen_record, 1);
 
 	//	Fill SBT struct
 	gluon::ShaderBindingTable sbt;
 	sbt.set_miss_records(dev_miss_record.cspan());
-	sbt.set_raygen_record(dev_raygen_record.cspan<1>());
 	sbt.set_hitgroup_records(dev_hit_records.cspan());
+	sbt.set_raygen_record(dev_raygen_record.cspan<1>());
 
 	//	========================================================================
 	//	Launch parameters

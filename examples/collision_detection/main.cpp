@@ -109,11 +109,15 @@ int main()
 	host_launch_params.vertices = vert_pos;
 	host_launch_params.traversable = accel_struct.handle();
 
+	const auto miss_record = miss_prog->record();
+	const auto raygen_record = raygen_prog->record();
+	const auto hit_record = intersection_prog->record();
+
 	//	Upload data
 	stream.copy(dev_launch_params.data(), &host_launch_params,  1);
-	stream.copy(&dev_miss_record.data()->header, &miss_prog->header(), 1);
-	stream.copy(&dev_raygen_record.data()->header, &raygen_prog->header(), 1);
-	stream.copy(&dev_hit_record.data()->header, &intersection_prog->header(), 1);
+	stream.copy(dev_raygen_record.data(), &raygen_record, 1);
+	stream.copy(dev_miss_record.data(), &miss_record, 1);
+	stream.copy(dev_hit_record.data(), &hit_record, 1);
 
 	//	SBT
 	gluon::ShaderBindingTable sbt;

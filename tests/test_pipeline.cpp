@@ -118,12 +118,12 @@ void test_pipeline()
 
 	using Record = gluon::SbtRecord<>;
 	using DataRecord = gluon::SbtRecord<int>;
-	const Record records[] = { { program_ex->header() }, { program_ms->header() }, { program_cg->header() } };
+	const Record records[] = { program_ex->record(), program_ms->record(), program_cg->record() };
 	const DataRecord data_records[] = {
-		{ program_rg->header(), 17 },
-		{ program_rg->header(), 42 },
-		{ program_ch->header(), 0 },
-		{ program_bi->header(), 1 }
+		program_rg->record(17),
+		program_rg->record(42),
+		program_ch->record(0),
+		program_bi->record(1)
 	};
 
 	ns::Array<int>				output(allocator, 1);
@@ -222,7 +222,7 @@ void test_pipeline()
 	auto trace = gluon::Program::raygen(module->entry("__raygen__gas_header"));
 	auto header_pipeline = compiler.link({ trace, program_ms, program_bi }, { .maxTraceDepth = 1 });
 	using TraceRecord = gluon::SbtRecord<OptixTraversableHandle>;
-	const TraceRecord record = { trace->header(), gas.handle() };
+	const auto record = trace->record(gas.handle());
 	ns::Array<TraceRecord> dev_trace(allocator, 1);
 	stream.copy(dev_trace.data(), &record, 1);
 	sbt.set_raygen_record(dev_trace.cspan<1>());

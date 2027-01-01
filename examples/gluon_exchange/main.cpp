@@ -169,7 +169,7 @@ int main(int argc, char ** argv)
 
 	// The IAS offsets select the sphere and curve records relative to hitgroupRecordBase.
 	using Record = gluon::SbtRecord<>;
-	const Record records[] = { { raygen->header() }, { miss->header() }, { quark->header() }, { coil->header() } };
+	const Record records[] = { raygen->record(), miss->record(), quark->record(), coil->record() };
 	ns::Array<Record> table(allocator, 4);
 	stream.copy(table.span(), records);
 	gluon::ShaderBindingTable sbt;
